@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://agro-mirai.vercel.app/sitemap.xml
+Sitemap: https://landing-beta-rust-27.vercel.app/sitemap.xml

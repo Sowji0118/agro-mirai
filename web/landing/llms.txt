@@ -37,7 +37,7 @@ requiring manual soil-sensor hardware.
 
 ## Key pages
 
-- [Landing page](https://agro-mirai.vercel.app/): product overview, model
+- [Landing page](https://landing-beta-rust-27.vercel.app/): product overview, model
   results, and how the pipeline works end to end.
 - [Android APK downloads](https://github.com/Sowji0118/agro-mirai/releases/latest):
   latest signed Android build and release checksums.

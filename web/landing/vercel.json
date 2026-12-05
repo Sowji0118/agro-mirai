@@ -23,10 +23,10 @@
   ],
   "rewrites": [
     { "source": "/download", "destination": "/download.html" },
-    { "source": "/admin/login", "destination": "https://agro-mirai.onrender.com/admin/login" },
-    { "source": "/admin/logout", "destination": "https://agro-mirai.onrender.com/admin/logout" },
-    { "source": "/admin/forgot-password", "destination": "https://agro-mirai.onrender.com/admin/forgot-password" },
-    { "source": "/admin/reset-password", "destination": "https://agro-mirai.onrender.com/admin/reset-password" },
-    { "source": "/v2/:path*", "destination": "https://agro-mirai.onrender.com/v2/:path*" }
+    { "source": "/admin/login", "destination": "https://agro-mirai-rhww.onrender.com/admin/login" },
+    { "source": "/admin/logout", "destination": "https://agro-mirai-rhww.onrender.com/admin/logout" },
+    { "source": "/admin/forgot-password", "destination": "https://agro-mirai-rhww.onrender.com/admin/forgot-password" },
+    { "source": "/admin/reset-password", "destination": "https://agro-mirai-rhww.onrender.com/admin/reset-password" },
+    { "source": "/v2/:path*", "destination": "https://agro-mirai-rhww.onrender.com/v2/:path*" }
   ]
 }

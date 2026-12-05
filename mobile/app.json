@@ -70,10 +70,21 @@
           "android": {
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "buildArchs": ["arm64-v8a"]
+            "buildArchs": [
+              "arm64-v8a"
+            ]
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ee975a18-3d6b-4239-a6d0-649f4ba49036"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ee975a18-3d6b-4239-a6d0-649f4ba49036"
+    },
+    "owner": "sowjzzzz"
   }
 }

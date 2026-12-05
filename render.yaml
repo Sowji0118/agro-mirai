@@ -32,7 +32,7 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.10
       - key: CNN_SERVICE_URL
-        value: https://agro-mirai-cnn.onrender.com
+        value: https://agro-mirai-cnn-wea1.onrender.com
       - key: CNN_SERVICE_TIMEOUT_S
         value: "15"
       - key: VOICE_SERVICE_TIMEOUT_S

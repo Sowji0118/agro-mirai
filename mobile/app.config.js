@@ -26,4 +26,9 @@ module.exports = ({ config }) => ({
       'expo-channel-name': process.env.APP_CHANNEL || 'staging',
     },
   },
+  android: {
+    ...config.android,
+    googleServicesFile:
+      process.env.GOOGLE_SERVICES_JSON ?? config.android?.googleServicesFile,
+  },
 });
