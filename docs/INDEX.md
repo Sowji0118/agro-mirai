@@ -50,5 +50,6 @@ The Android APK is published through GitHub Releases (`https://github.com/Sowji0
 
 ## Setup & ownership guides
 
+- [ANTIGRAVITY_SETUP_PROMPT.md](../ANTIGRAVITY_SETUP_PROMPT.md) — 1-paste prompt for Antigravity to automate CLIs, open browser OAuth logins, and wire all services
 - [CLI_OWNERSHIP_SETUP_GUIDE.md](CLI_OWNERSHIP_SETUP_GUIDE.md) — End-to-end CLI provisioning (`gh`, `supabase`, `render`, `vercel`, `firebase`, `eas`)
 - [FRIEND_CLONE_AND_SMS_GATEWAY_GUIDE.md](FRIEND_CLONE_AND_SMS_GATEWAY_GUIDE.md) — Independent SMSGate setup & mobile isolation guide

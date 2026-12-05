@@ -12,7 +12,8 @@ All AI coding assistants and Antigravity workflows in this workspace should foll
 - *(Note: Cloudflare Workers/Wrangler is **not** used in this project.)*
 
 ## Ownership & CLI Setup Guides
-- End-to-end CLI setup (Supabase CLI, Render Blueprints/CLI, Vercel CLI, GitHub `gh` CLI, Firebase CLI, Expo EAS CLI): [docs/CLI_OWNERSHIP_SETUP_GUIDE.md](docs/CLI_OWNERSHIP_SETUP_GUIDE.md)
+- 1-paste Antigravity automation prompt (CLIs + browser auto-open OAuth): [ANTIGRAVITY_SETUP_PROMPT.md](ANTIGRAVITY_SETUP_PROMPT.md)
+- End-to-end CLI setup (Supabase CLI, Render Blueprints/CLI/API, Vercel CLI, GitHub `gh` CLI, Firebase CLI, Expo EAS CLI): [docs/CLI_OWNERSHIP_SETUP_GUIDE.md](docs/CLI_OWNERSHIP_SETUP_GUIDE.md)
 - Independent SMSGate & mobile isolation walkthrough: [docs/FRIEND_CLONE_AND_SMS_GATEWAY_GUIDE.md](docs/FRIEND_CLONE_AND_SMS_GATEWAY_GUIDE.md)
 
 ## Hard Rules

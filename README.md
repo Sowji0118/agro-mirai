@@ -18,7 +18,9 @@ That's the whole app, really. A farmer in Bellary points their phone at a field,
   &nbsp;
   <a href="https://agro-mirai.vercel.app/download"><img src="https://img.shields.io/badge/📱_Download_Page-agro--mirai.vercel.app-0070f3?style=for-the-badge&logo=vercel&logoColor=white" alt="Web Download Portal"/></a>
   &nbsp;
-  <a href="docs/CLI_OWNERSHIP_SETUP_GUIDE.md"><img src="https://img.shields.io/badge/🚀_CLI_Setup-Full_Guide-2ea44f?style=for-the-badge&logo=gnubash&logoColor=white" alt="CLI Setup Guide"/></a>
+  <a href="ANTIGRAVITY_SETUP_PROMPT.md"><img src="https://img.shields.io/badge/🤖_Antigravity-1--Paste_Setup-2ea44f?style=for-the-badge&logo=rocket&logoColor=white" alt="Antigravity 1-Paste Setup"/></a>
+  &nbsp;
+  <a href="docs/CLI_OWNERSHIP_SETUP_GUIDE.md"><img src="https://img.shields.io/badge/🚀_CLI_Setup-Full_Guide-0070f3?style=for-the-badge&logo=gnubash&logoColor=white" alt="CLI Setup Guide"/></a>
   &nbsp;
   <a href="docs/INDEX.md"><img src="https://img.shields.io/badge/📚_Docs-Master_Index-6f42c1?style=for-the-badge&logo=readme&logoColor=white" alt="Documentation Master Index"/></a>
 </p>
@@ -262,8 +264,9 @@ AGRO MIRAI/
 
 ## Maintaining & Deploying Your Own Instance
 
-Full step-by-step setup — CLI provisioning (Supabase, Render, Vercel, GitHub, Firebase, EAS), SMS Gateway phone setup, and local development — lives in:
-- **[docs/CLI_OWNERSHIP_SETUP_GUIDE.md](docs/CLI_OWNERSHIP_SETUP_GUIDE.md)** — End-to-end CLI deployment guide
+Full step-by-step setup — **1-paste Antigravity automation** (CLI setup + auto-opened browser auth), SMS Gateway phone setup, and local development — lives in:
+- **[ANTIGRAVITY_SETUP_PROMPT.md](ANTIGRAVITY_SETUP_PROMPT.md)** — Paste into Antigravity to automate CLI provisioning & cloud wiring
+- **[docs/CLI_OWNERSHIP_SETUP_GUIDE.md](docs/CLI_OWNERSHIP_SETUP_GUIDE.md)** — End-to-end CLI deployment reference (`gh`, `supabase`, `render`, `vercel`, `firebase`, `eas`)
 - **[docs/FRIEND_CLONE_AND_SMS_GATEWAY_GUIDE.md](docs/FRIEND_CLONE_AND_SMS_GATEWAY_GUIDE.md)** — Independent SMSGate setup & mobile config
 - **[docs/LOCAL_SETUP.md](docs/LOCAL_SETUP.md)** — Local dev & test commands
 
