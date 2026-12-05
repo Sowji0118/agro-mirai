@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ImageBackground, ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as Location from 'expo-location';
-import { ApiError, Field, createField, patchField, getRecommendation, getIrrigation, getDiseaseRiskFull, dataSummary } from '../api';
+import { ApiError, Field, createField, patchField, getRecommendation, getIrrigation, getDiseaseRiskFull, dataSummary, getSoilTypeSuggestion, SoilTypeSuggestion } from '../api';
 import { cropLabel, soilLabel, useApp } from '../ctx';
 import { DateField } from '../datepicker';
 import { classifyError } from '../errors';
@@ -38,7 +38,7 @@ const SOIL_TINT: Record<string, string> = {
   alluvial: '#EFE3CC', black: '#D9D9D6', red: '#F3D9CF', laterite: '#F5DFC8', mountain: '#E5E0D2',
   desert: '#F7ECC9', saline: '#EDEDE8', peaty: '#DCD3C8', unknown: '#EEF4E8',
 };
-const STEPS = ['place', 'size', 'crop', 'planted', 'soil'] as const;
+const ALL_STEPS = ['place', 'size', 'crop', 'planted', 'soil'] as const;
 
 function Q({ mode, n, title, hint, children }: { mode: 'page' | 'steps'; n: number; title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -72,6 +72,8 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
   const [lon, setLon] = useState(initial ? String(initial.longitude) : '');
   const [soil, setSoil] = useState<string | null>(initial?.soil_type ?? null);
   const [crop, setCrop] = useState<string | null>(initial?.current_crop ?? null);
+  // nothing planted yet -> no "when did you plant it?" step to ask
+  const STEPS = crop === null ? ALL_STEPS.filter((s) => s !== 'planted') : ALL_STEPS;
   const [sown, setSown] = useState(initial?.sown_on ?? daysAgo(21));
   const [quick, setQuick] = useState<string | null>(initial?.sown_on ? null : 'm1');
   const [busy, setBusy] = useState(false);
@@ -84,6 +86,7 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
   const [mode, setMode] = useState<'page' | 'steps'>('steps');
   const [step, setStep] = useState(0);
   const [savedField, setSavedField] = useState<Field | null>(null);
+  const [soilSuggestion, setSoilSuggestion] = useState<SoilTypeSuggestion | null>(null);
 
   useEffect(() => { cacheGet<'page' | 'steps'>('fieldFormMode').then((m) => m ? setMode(m) : setMode('steps')); }, []);
   const chooseMode = (m: 'page' | 'steps') => { feedback.select(); setMode(m); setStep(0); setErr(''); cacheSet('fieldFormMode', m); };
@@ -107,6 +110,21 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
     if (initial) lookupPlace(initial.latitude, initial.longitude);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Module 61 (raised by a teammate): once the field's location is known,
+  // check what soil type the real measured chemistry there actually
+  // suggests -- shown as a non-blocking hint at the soil-type step, not
+  // an override, since a farmer may know their own field better than a
+  // coarse global soil model. Fires once per location, silently does
+  // nothing if SoilGrids is unreachable (never fabricates a suggestion).
+  useEffect(() => {
+    const latN = parseFloat(lat);
+    const lonN = parseFloat(lon);
+    if (!Number.isFinite(latN) || !Number.isFinite(lonN)) return;
+    let cancelled = false;
+    getSoilTypeSuggestion(latN, lonN).then((r) => { if (!cancelled) setSoilSuggestion(r); });
+    return () => { cancelled = true; };
+  }, [lat, lon]);
 
   const useMyLocation = async () => {
     setLocating(true);
@@ -147,7 +165,7 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
       if (!name.trim()) return t('fieldNameRequired');
       if (!(areaN > 0)) return t('areaRequired');
     }
-    if (which === 'planted' || which === 'all') {
+    if ((which === 'planted' || which === 'all') && crop) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(sown) || isNaN(Date.parse(sown))) return t('dateInvalid');
     }
     return '';
@@ -163,10 +181,10 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
     setErr('');
     const areaN = Math.round(parseFloat(area) * HA_PER[unit] * 10000) / 10000;
     const payload: Record<string, unknown> = {
-      name: name.trim(), latitude: parseFloat(lat), longitude: parseFloat(lon), area_ha: areaN, sown_on: sown,
+      name: name.trim(), latitude: parseFloat(lat), longitude: parseFloat(lon), area_ha: areaN,
     };
     if (soil) payload.soil_type = soil;
-    if (crop) payload.current_crop = crop;
+    if (crop) { payload.current_crop = crop; payload.sown_on = sown; }
 
     setBusy(true);
     try {
@@ -177,11 +195,12 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
       } else {
         feedback.success();
         // Warm up and pre-seed the caches so Home and Data tabs load immediately without empty states
+        const keep = Boolean(saved.current_crop);
         Promise.all([
-          getRecommendation(saved.id, false).then((r) => cacheSet(`rec:${saved.id}:false`, r)).catch(() => {}),
+          getRecommendation(saved.id, keep).then((r) => cacheSet(`rec:${saved.id}:${keep}`, r)).catch(() => {}),
           getIrrigation(saved.id).then((i) => cacheSet(`irr:${saved.id}`, i)).catch(() => {}),
           getDiseaseRiskFull(saved.id, lang).then((d) => cacheSet(`dis:${saved.id}:${lang}`, d)).catch(() => {}),
-          dataSummary(saved.id).then((s) => cacheSet(`summary:${saved.id}`, s)).catch(() => {}),
+          dataSummary(saved.id).then((s) => cacheSet(`sum:${saved.id}`, s)).catch(() => {}),
         ]).catch(() => {});
         setSavedField(saved);
       }
@@ -340,9 +359,18 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
     key: s, label: s === 'unknown' ? t('soilUnknown') : soilLabel(lang, s), desc: t(`soilDesc_${s}`),
     icon: (s === 'unknown' ? 'info' : 'field') as IconName, tint: SOIL_TINT[s],
   }));
+  const suggestedSoilMismatch =
+    soilSuggestion?.suggestion && soil && soilSuggestion.suggestion !== soil
+      ? t('soilSuggestionMismatch')
+          .replace('{suggested}', soilLabel(lang, soilSuggestion.suggestion))
+          .replace('{picked}', soilLabel(lang, soil))
+      : null;
   const soilQ = (
     <Q mode={mode} n={5} title={t('qSoil')} hint={t('qSoilHint')}>
       <PickGrid prefix="soil" items={soilItems} selected={soil} onSelect={setSoil} columns={2} />
+      {suggestedSoilMismatch ? (
+        <Banner text={suggestedSoilMismatch} kind="info" />
+      ) : null}
     </Q>
   );
 
@@ -437,7 +465,10 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
   }
 
   if (mode === 'steps') {
-    const cur = [placeQ, sizeQ, cropQn, plantedQ, soilQ][step];
+    const stepContent: Record<(typeof ALL_STEPS)[number], React.ReactNode> = {
+      place: placeQ, size: sizeQ, crop: cropQn, planted: plantedQ, soil: soilQ,
+    };
+    const cur = stepContent[STEPS[step]];
     const last = step === STEPS.length - 1;
     return (
       <View style={fs.rootView}>
@@ -469,7 +500,7 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
           {placeQ}
           {sizeQ}
           {cropQn}
-          {plantedQ}
+          {crop !== null ? plantedQ : null}
           {soilQ}
           {errBox}
           <View style={fs.saveBtnWrapper}>{primary(t('saveField'), submit)}</View>

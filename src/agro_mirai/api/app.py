@@ -174,12 +174,14 @@ def _register_routers(app: Flask, limiter: "Limiter") -> None:
     from agro_mirai.api.routes.admin_ui import admin_ui_bp
     from agro_mirai.api.routes.advisory import advisory_bp
     from agro_mirai.api.routes.auth_v2 import auth_v2_bp
+    from agro_mirai.api.routes.chat_v2 import chat_v2_bp
     from agro_mirai.api.routes.disease_image import disease_image_bp
     from agro_mirai.api.routes.farms import farms_bp
     from agro_mirai.api.routes.farms_v2 import farms_v2_bp
     from agro_mirai.api.routes.feedback import feedback_bp
     from agro_mirai.api.routes.frontend import frontend_bp
     from agro_mirai.api.routes.health import health_bp
+    from agro_mirai.api.routes.push_v2 import push_v2_bp
     from agro_mirai.api.routes.value_v2 import value_v2_bp
     from agro_mirai.api.routes.voice_v2 import voice_v2_bp
 
@@ -197,6 +199,8 @@ def _register_routers(app: Flask, limiter: "Limiter") -> None:
     app.register_blueprint(admin_ui_bp)
     app.register_blueprint(value_v2_bp)
     app.register_blueprint(voice_v2_bp)
+    app.register_blueprint(chat_v2_bp)
+    app.register_blueprint(push_v2_bp)
 
     # Module 27 — OTP-request-specific rate limit, on top of the general
     # per-key limit above. The @otp_request_limiter.limit(...) decorator
@@ -256,6 +260,12 @@ def create_app(config: dict | None = None) -> Flask:
     app.config["OTP_PROVIDER"] = os.environ.get("OTP_PROVIDER", "log")
     app.extensions["otp_sender"] = otp_sender
     app.extensions["otp_test_numbers"] = otp_test_numbers
+    # Disabled by request: OTP verification is switched off by default, not
+    # removed -- /v2/auth/request-otp finds-or-creates the farmer and logs
+    # them straight in, no code sent or checked. /verify-otp and the OTP
+    # infrastructure (otp_store, otp_providers, the admin OTP-lookup tab)
+    # stay intact and still work if this is set back to "1".
+    app.config["OTP_VERIFICATION_REQUIRED"] = os.environ.get("OTP_VERIFICATION_REQUIRED", "0") == "1"
     # A saved account's bearer token stays valid until the farmer signs out,
     # not just 24h like the cookie -- otherwise every saved account would
     # silently need a fresh OTP once a day.
@@ -269,6 +279,10 @@ def create_app(config: dict | None = None) -> Flask:
     # request, the most expensive voice route yet, so it gets the
     # tightest limit of the three.
     app.config["ASK_RATE_LIMIT"] = os.environ.get("ASK_RATE_LIMIT", "6 per minute")
+    # Module 58 — floating chat assistant: one OpenRouter/Groq text call
+    # per message, cheaper than the voice/ask cascade but still tighter
+    # than the general RATE_LIMIT above.
+    app.config["CHAT_RATE_LIMIT"] = os.environ.get("CHAT_RATE_LIMIT", "15 per minute")
     app.permanent_session_lifetime = timedelta(hours=24)
     # Session cookie hardening — safe defaults that work for both the
     # browser frontend and React Native mobile client.
@@ -277,10 +291,17 @@ def create_app(config: dict | None = None) -> Flask:
     # In dev (no FLASK_SECRET_KEY set), these still apply but the cookie
     # is only sent over HTTP, which is fine for localhost.
     app.config["SESSION_COOKIE_HTTPONLY"] = True
-    app.config["SESSION_COOKIE_SAMESITE"] = os.environ.get(
-        "SESSION_COOKIE_SAMESITE", "None"
+    _samesite = os.environ.get("SESSION_COOKIE_SAMESITE", "None")
+    app.config["SESSION_COOKIE_SAMESITE"] = _samesite
+    # SameSite=None is rejected outright by browsers unless Secure is also
+    # set (RFC 6265bis) -- gating Secure on FLASK_ENV alone left the two
+    # out of sync whenever FLASK_ENV wasn't exactly "production" (e.g. on
+    # Render, where it isn't set), silently dropping the cookie in every
+    # real browser while curl/requests (which don't enforce this) made it
+    # look like login was succeeding.
+    app.config["SESSION_COOKIE_SECURE"] = (
+        _samesite == "None" or os.environ.get("FLASK_ENV") == "production"
     )
-    app.config["SESSION_COOKIE_SECURE"] = os.environ.get("FLASK_ENV") == "production"
     if config:
         app.config.update(config)
 

@@ -19,7 +19,9 @@ in behaviour — including the Module 22 degrade-not-fail contracts (422
 on data-exhaustion, ``environmental_fallback`` on an unreachable CNN
 service), which both surfaces get "for free" from calling the same code.
 """
+import base64
 import dataclasses
+import io
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -27,8 +29,10 @@ from agro_mirai.api.errors import ApiError
 from agro_mirai.api.farmer_text import in_karnataka, plain_advisory, plain_irrigation
 from agro_mirai.api.features import build_features_for_field
 from agro_mirai.api.image_validation import validate_image_upload
-from agro_mirai.api.gemini_client import gemini_analyze_leaf, gemini_is_plant_precheck
 from agro_mirai.api.leaf_gate import looks_like_plant_photo
+from agro_mirai.api.plant_disease_client import identify_disease as kindwise_identify_disease
+from agro_mirai.models.regional_suitability import check_regional_fit
+from agro_mirai.api.vision_client import vision_analyze_leaf, vision_is_plant_precheck
 from agro_mirai.api.serializers import drop_unset_source, to_json
 from agro_mirai.api.validation import validate_feedback_create
 from agro_mirai.api.voice_client import translate_text
@@ -138,6 +142,17 @@ def compute_recommendation(
     if not local:
         out["out_of_region"] = None
         out["regional_alternative"] = None
+    else:
+        # The regional-fit check only ran for the rule-based tier
+        # (CropRecommendationModel._predict_rule_based); the LLM tier
+        # (crop_llm.py) never computed it, so an LLM pick outside the
+        # known-grown-here set (e.g. banana) silently skipped the
+        # "not commonly grown in your region" flag. Recompute it here
+        # from whatever crop/alternatives actually got returned,
+        # regardless of which tier produced them.
+        fit = check_regional_fit(out["recommended_crop"], out.get("alternatives"))
+        out["out_of_region"] = fit.out_of_region
+        out["regional_alternative"] = fit.regional_alternative
     out["rationale_plain"] = plain_advisory(out.get("rationale") or "", drop_regional_caveat=not local) or None
     out["details"] = _details(ext["crop_model"], features, keep_current=keep_current)
     return out
@@ -256,6 +271,25 @@ def compute_advisories(store, ext: dict, farmer_id: str, field_id: str, generate
     return {"items": items}
 
 
+def _photo_url_for_storage(image_bytes: bytes) -> str | None:
+    """Resizes the scanned photo down to a small JPEG before storing it as a
+    base64 data URI, same lesson as the profile-photo fix (2026-10-29): an
+    unresized upload bloats every scan-history response the same way an
+    unresized profile photo bloated every /v2/farmers/me response. Returns
+    None (never raises) on any image-processing failure -- a stored photo
+    is a nice-to-have, not worth failing the whole scan over."""
+    try:
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        img.thumbnail((640, 640))
+        out = io.BytesIO()
+        img.save(out, format="JPEG", quality=70)
+        return f"data:image/jpeg;base64,{base64.b64encode(out.getvalue()).decode('ascii')}"
+    except Exception:
+        return None
+
+
 def compute_disease_risk_image(
     store, ext: dict, farmer_id: str, field_id: str, file_storage, target_lang: str = "en"
 ) -> dict:
@@ -268,57 +302,123 @@ def compute_disease_risk_image(
             "NOT_A_LEAF",
             "This photo does not look like a plant leaf. Take a close, well-lit photo of one leaf.",
         )
-    # Field finding (2026-10-26): the pixel gate above is a coarse colour/
-    # texture heuristic that a real-world non-leaf photo with enough green/
-    # texture can slip past. A second, AI-backed opinion from Gemini
-    # catches what the heuristic can't -- but only when it gives a clear
-    # verdict; `None` (unreachable/unconfigured/malformed reply) must never
-    # block an upload the pixel gate already accepted.
-    if gemini_is_plant_precheck(image_bytes) is False:
+    # Field finding (2026-10-26, revised 2026-10-30): the pixel gate above is
+    # a coarse colour/texture heuristic that a real-world non-leaf photo with
+    # enough green/texture can slip past -- confirmed live with a screenshot
+    # of green stock-photo thumbnails (large gradient-green panels plus sharp
+    # text edges satisfied both the colour and "textured" checks). A second,
+    # AI-backed opinion from Gemini catches what the heuristic can't.
+    #
+    # `None` (unreachable/unconfigured/malformed reply) used to pass through
+    # rather than block an upload the pixel gate already accepted -- but a
+    # real farmer's genuinely unreachable vision provider and a junk image
+    # slipping the pixel gate look identical here, and letting it through
+    # just means paying for a doomed analyze call that times out anyway.
+    # Reject instead: user-directed decision (2026-10-30).
+    plant_precheck = vision_is_plant_precheck(image_bytes)
+    if plant_precheck is False:
         raise ApiError(
             422,
             "NOT_A_LEAF",
             "This photo does not look like a plant leaf. Take a close, well-lit photo of one leaf.",
         )
-
-    # Simplified pipeline (2026-10-26, user-directed): gate already passed
-    # above (pixel heuristic + strict Gemini is-a-leaf check) -- skip the
-    # plant-disease-API/CNN/rule-based cascade entirely for this flow, one
-    # Gemini call does the diagnosis. No weather data needed since there's
-    # no environmental fallback path to feed.
-    result = gemini_analyze_leaf(image_bytes)
-    if result is None:
+    if plant_precheck is None:
         raise ApiError(
             503,
             "ANALYSIS_UNAVAILABLE",
-            "Could not analyze this photo right now. Please try again.",
+            "Could not verify this photo right now. Please try again.",
         )
 
-    confidence = result["confidence"]
-    if not result["has_disease"]:
-        risk_level = "low"
-    elif confidence >= 0.85:
-        risk_level = "severe"
-    elif confidence >= 0.6:
-        risk_level = "high"
-    elif confidence >= 0.35:
-        risk_level = "moderate"
+    # Simplified pipeline (2026-10-26, user-directed; moved off Gemini onto
+    # OpenRouter/Groq 2026-10-30 after Gemini proved unreliable live -- see
+    # vision_client.py): gate already passed above -- skip the
+    # plant-disease-API/CNN/rule-based cascade entirely for this flow, one
+    # vision call does the diagnosis. No weather data needed since there's
+    # no environmental fallback path to feed.
+    result = vision_analyze_leaf(image_bytes)
+    if result is not None:
+        confidence = result["confidence"]
+        if not result["has_disease"]:
+            risk_level = "low"
+        elif confidence >= 0.85:
+            risk_level = "severe"
+        elif confidence >= 0.6:
+            risk_level = "high"
+        elif confidence >= 0.35:
+            risk_level = "moderate"
+        else:
+            risk_level = "low"
+
+        alert = DiseaseRiskAlert(
+            id=str(uuid.uuid4()),
+            field_id=field_id,
+            created_at=datetime.now(timezone.utc),
+            disease=f"{result['plant_name']}: {result['disease_name']}",
+            risk_level=risk_level,
+            confidence=confidence,
+            recommended_action=result["recommended_action"] or result["description"] or None,
+            source="vision_simple",
+        )
     else:
-        risk_level = "low"
+        # Field finding (2026-10-29): every configured vision key failed
+        # (overloaded/timed out/rate-limited) -- rather than give up with a
+        # bare 503 while Kindwise's crop.health credits sit unused, try it
+        # as a genuine second real identification source. This is not the
+        # old rule-based/fabricated-diagnosis cascade (explicitly rejected
+        # earlier) -- it's a real API call with a real answer, or nothing.
+        # If Kindwise also has nothing (unconfigured, exhausted credits,
+        # network error, genuinely not a plant), fall through to the same
+        # honest 503 as before.
+        kindwise = kindwise_identify_disease(image_bytes, field_id)
+        if kindwise is None or kindwise == "__not_a_plant__":
+            raise ApiError(
+                503,
+                "ANALYSIS_UNAVAILABLE",
+                "Could not analyze this photo right now. Please try again.",
+            )
+        confidence = kindwise["confidence"]
+        risk_level = "high" if confidence >= 0.6 else "moderate" if confidence >= 0.35 else "low"
+        alert = DiseaseRiskAlert(
+            id=str(uuid.uuid4()),
+            field_id=field_id,
+            created_at=datetime.now(timezone.utc),
+            disease=kindwise["disease"],
+            risk_level=risk_level,
+            confidence=confidence,
+            recommended_action=None,
+            source="kindwise_fallback",
+        )
 
-    alert = DiseaseRiskAlert(
-        id=str(uuid.uuid4()),
-        field_id=field_id,
-        created_at=datetime.now(timezone.utc),
-        disease=f"{result['plant_name']}: {result['disease_name']}",
-        risk_level=risk_level,
-        confidence=confidence,
-        recommended_action=result["recommended_action"] or result["description"] or None,
-        source="gemini_simple",
-    )
-
+    alert.photo_url = _photo_url_for_storage(image_bytes)
     saved = store.save_disease_risk_alert(farmer_id, alert)
+
+    if saved.risk_level in ("high", "severe"):
+        _push_disease_alert(store, farmer_id, field, saved)
+
     return _with_disease_translation(drop_unset_source(to_json(saved)), target_lang)
+
+
+def _push_disease_alert(store, farmer_id: str, field, alert: DiseaseRiskAlert) -> None:
+    """Fires the moment a scan comes back high/severe -- lands on every
+    signed-in device for this farmer (not just the one that took the
+    photo), which is the actual point of real push over the old local-
+    only notification: it reaches a second phone, or the same phone
+    hours later with the app fully closed. Never raises or blocks the
+    scan response if it fails (never-raise contract, same as every other
+    external-API client here)."""
+    from agro_mirai.api.push_client import send_push_to_farmer  # noqa: PLC0415 -- avoids a hard dependency for callers that never scan
+
+    severity_word = "Severe" if alert.risk_level == "severe" else "High"
+    title = f"⚠️ {severity_word} disease risk — {field.name}"
+    disease_name = alert.disease.split(":")[-1].strip() if ":" in (alert.disease or "") else (alert.disease or "a leaf disease")
+    body = f"Your scan found {disease_name}. Tap for what to do next."
+    send_push_to_farmer(
+        store,
+        farmer_id,
+        title,
+        body,
+        data={"accountId": farmer_id, "fieldId": field.id, "screen": "scan"},
+    )
 
 
 def submit_feedback(store, farmer_id: str, body) -> dict:

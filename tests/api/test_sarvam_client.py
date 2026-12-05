@@ -162,7 +162,7 @@ def test_transcribe_falls_back_to_voice_service(monkeypatch):
 
 def test_speak_prefers_sarvam(monkeypatch):
     monkeypatch.setattr(voice_client.sarvam, "sarvam_configured", lambda: True)
-    monkeypatch.setattr(voice_client.sarvam, "synthesize", lambda t, l: b"MP3")
+    monkeypatch.setattr(voice_client.sarvam, "synthesize", lambda t, lang: b"MP3")
     monkeypatch.setattr(voice_client, "get_remote_voice_service", lambda: pytest.fail("should not be used"))
     assert voice_client.synthesize_answer_audio("hi", "en") == b"MP3"
 

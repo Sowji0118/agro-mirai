@@ -5,8 +5,6 @@ registered under /v2/admin at all.
 """
 from __future__ import annotations
 
-import pytest
-
 from agro_mirai.api.app import create_app
 from agro_mirai.persistence.sqlite_store import SQLiteDataStore
 
@@ -33,6 +31,8 @@ def test_admin_routes_expose_exactly_the_documented_write_methods():
         "/v2/admin/farmers/<farmer_id>": {"PATCH", "DELETE"},
         "/v2/admin/fields/<field_id>": {"PATCH", "DELETE"},
         "/v2/admin/bug-reports/<bug_report_id>": {"PATCH", "DELETE"},
+        "/v2/admin/admins": {"GET", "POST"},
+        "/v2/admin/admins/<farmer_id>": {"DELETE"},
     }
     methods_by_path: dict[str, set[str]] = {}
     for rule in app.url_map.iter_rules():
@@ -127,7 +127,14 @@ def test_admin_scans_and_advisories():
             source=source,
         )
 
-    for id_, source in [("a1", "cnn"), ("a2", "environmental_fallback"), ("a3", "environmental")]:
+    for id_, source in [
+        ("a1", "cnn"),
+        ("a2", "environmental_fallback"),
+        ("a3", "environmental"),
+        ("a4", "vision_simple"),
+        ("a5", "kindwise_fallback"),
+        ("a6", "vision_llm_not_a_plant"),
+    ]:
         store.save_disease_risk_alert(farmer.id, alert(id_, source))
     store.save_advisory(
         farmer.id,
@@ -143,8 +150,10 @@ def test_admin_scans_and_advisories():
     _register_and_login(client, "+919000000031", name="Farmer")
 
     scans = client.get("/v2/admin/scans").get_json()["items"]
-    assert {s["id"] for s in scans} == {"a1", "a2"}
+    assert {s["id"] for s in scans} == {"a1", "a2", "a4", "a5"}
     assert all(s["farmer_id"] == farmer.id and s["field_name"] == "Plot S" for s in scans)
+    overview = client.get("/v2/admin/overview").get_json()
+    assert overview["total_scans"] == 4
 
     advisories = client.get("/v2/admin/advisories").get_json()["items"]
     assert [a["id"] for a in advisories] == ["adv1"]

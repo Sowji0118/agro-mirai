@@ -395,9 +395,8 @@ To prevent random non-plant images (documents, human faces, cartoons, memes) fro
 2. **Tier 2 (Cloud Fallback)**: Calls Sarvam AI REST API (`saaras:v3` STT, `bulbul:v3` TTS, `sarvam-translate:v1`) rotating across multi-key failover.
 3. **Tier 3 (Honest In-App Guidance)**: Returns localized text fallback badge in the farmer's native tongue (Kannada/Telugu/Hindi/English) when quotas are exhausted.
 
-### 3. Edge CDN Direct APK Distribution Pipeline
-- Hosted at `https://agromirai.vercel.app/app-release.apk` with `no-transform` cache header to defeat mobile browser ISP middlebox compression hangs at 99%.
-- Public web download portal at `https://agromirai.vercel.app/download`.
+### 3. Direct APK Distribution Pipeline
+- Download portal at `https://agro-mirai.vercel.app/download` linking to GitHub Releases (`https://github.com/Sowji0118/agro-mirai/releases/latest`), with optional direct APK serving via `web/landing/vercel.json` (`no-transform` cache header to avoid mobile browser middlebox buffering).
 
 ### 4. Interactive MapLibre GL GPS Beacon
 - Real-time phone GPS location tracking with smooth pulsing beacon marker in `MapTab.tsx`.

@@ -1,6 +1,5 @@
 // Deliberately plain: white background, one green accent, system font, thin
-// borders, no gradients/shadows/custom fonts — the old UI was over-designed;
-// this is the minimal replacement.
+// borders, no gradients/shadows/custom fonts. (Module 39 minimal UI pass.)
 export const C = {
   bg: '#FFFFFF',
   surface: '#F5F6F3',

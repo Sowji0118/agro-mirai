@@ -33,6 +33,9 @@ import {
   Check,
   Bell,
   Wind,
+  MessageCircle,
+  Send,
+  History,
 } from 'lucide-react-native';
 
 export type IconName =
@@ -41,7 +44,7 @@ export type IconName =
   | 'chevron-right' | 'bolt' | 'gallery' | 'globe' | 'user' | 'field'
   | 'mic' | 'thermo' | 'speaker' | 'logout' | 'close' | 'location'
   | 'settings' | 'bell' | 'check' | 'alert' | 'info' | 'bug' | 'image' | 'plus'
-  | 'wind' | 'humidity';
+  | 'wind' | 'humidity' | 'chat' | 'send' | 'history';
 
 type IconProps = { name: IconName; size?: number; color?: string };
 
@@ -112,6 +115,12 @@ export function Icon({ name, size = 18, color = '#23281F' }: IconProps) {
       return <ImageIcon size={size} color={color} strokeWidth={strokeWidth} />;
     case 'location':
       return <MapPin size={size} color={color} strokeWidth={strokeWidth} />;
+    case 'chat':
+      return <MessageCircle size={size} color={color} strokeWidth={strokeWidth} />;
+    case 'send':
+      return <Send size={size} color={color} strokeWidth={strokeWidth} />;
+    case 'history':
+      return <History size={size} color={color} strokeWidth={strokeWidth} />;
     case 'settings':
       return <Settings size={size} color={color} strokeWidth={strokeWidth} />;
     case 'check':

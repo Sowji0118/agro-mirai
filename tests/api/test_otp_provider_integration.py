@@ -12,9 +12,14 @@ from agro_mirai.persistence.sqlite_store import SQLiteDataStore
 
 
 def _app(**env):
+    # This file exercises the real send path (test provider's fixed code,
+    # sms_gateway failure handling) -- OTP verification is off by default
+    # now (OTP_VERIFICATION_REQUIRED), which skips sending entirely, so
+    # every app here opts back into the legacy path explicitly.
     store = SQLiteDataStore(":memory:")
     return create_app(
-        {"TESTING": True, "DATA_STORE": store, "API_KEY": "x", "FARMER_ID": "y", **env}
+        {"TESTING": True, "DATA_STORE": store, "API_KEY": "x", "FARMER_ID": "y",
+         "OTP_VERIFICATION_REQUIRED": True, **env}
     )
 
 

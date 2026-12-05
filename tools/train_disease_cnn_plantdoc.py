@@ -25,7 +25,6 @@ Outputs in /content/out: disease_cnn_plantdoc.pt, disease_cnn_plantdoc.onnx,
 disease_cnn_plantdoc_eval.json (and class names json is unchanged: 38 classes).
 """
 import json
-import os
 import random
 import re
 import subprocess
@@ -36,12 +35,12 @@ from pathlib import Path
 
 subprocess.run([sys.executable, "-m", "pip", "-q", "install", "onnx", "onnxruntime", "onnxscript"], check=False)
 
-import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from PIL import Image
-from torchvision import models, transforms
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+import torch.nn as nn  # noqa: E402
+import torch.nn.functional as F  # noqa: E402
+from PIL import Image  # noqa: E402
+from torchvision import models, transforms  # noqa: E402
 
 SEED = 42
 random.seed(SEED)
@@ -307,7 +306,7 @@ try:
     torch.onnx.export(model, dummy, str(onnx_path), input_names=["input"], output_names=["logits"], opset_version=17, dynamo=False)
 except TypeError:
     torch.onnx.export(model, dummy, str(onnx_path), input_names=["input"], output_names=["logits"], opset_version=17)
-import onnxruntime as ort
+import onnxruntime as ort  # noqa: E402
 
 sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
 with torch.no_grad():

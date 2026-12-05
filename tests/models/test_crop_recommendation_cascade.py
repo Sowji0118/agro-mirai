@@ -3,7 +3,6 @@ restructure): mocked at agro_mirai.api.crop_llm.llm_recommend_crop -- no
 live Gemini key or quota used. The rule-based fallback is unchanged and
 already covered by tests/models/test_crop_recommendation_model.py."""
 from datetime import date, datetime, timezone
-from unittest.mock import MagicMock
 
 from agro_mirai.models.crop_recommendation_model import CropRecommendationModel
 from agro_mirai.persistence.models import CropRecommendation

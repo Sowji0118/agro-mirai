@@ -4,9 +4,14 @@ import Svg, { Path, Circle as SvgCircle } from 'react-native-svg';
 let Map: any = View;
 let Camera: any = View;
 let Marker: any = View;
-let ShapeSource: any = null;
-let FillLayer: any = null;
-let LineLayer: any = null;
+// Field finding (2026-10-29): this installed library version has no
+// ShapeSource/FillLayer/LineLayer exports at all (confirmed against the
+// actual package, not assumed) -- it uses GeoJSONSource + a single generic
+// Layer component (type: 'fill' | 'line', still accepting the same legacy
+// camelCase style props this file already uses). The old names silently
+// resolved to `undefined`, so the boundary circle never rendered.
+let GeoJSONSource: any = null;
+let Layer: any = null;
 let hasMapLibre = false;
 
 try {
@@ -15,9 +20,8 @@ try {
     Map = ML.Map || ML.MapView;
     Camera = ML.Camera;
     Marker = ML.Marker;
-    ShapeSource = ML.ShapeSource;
-    FillLayer = ML.FillLayer;
-    LineLayer = ML.LineLayer;
+    GeoJSONSource = ML.GeoJSONSource;
+    Layer = ML.Layer;
     hasMapLibre = true;
   }
 } catch {
@@ -145,15 +149,17 @@ export function FieldMapScreen({ onClose }: { onClose: () => void }) {
     return () => { isMounted = false; };
   }, []);
 
+  const fieldLat = field?.latitude ?? 0;
+  const fieldLon = field?.longitude ?? 0;
+  const fieldAreaHa = field?.area_ha ?? 0;
+  const fieldBoundary = useMemo(
+    () => (fieldAreaHa > 0 ? circlePolygon(fieldLat, fieldLon, radiusFromHectares(fieldAreaHa)) : null),
+    [fieldLat, fieldLon, fieldAreaHa],
+  );
+
   if (!field) return null;
 
-  const fieldLat = field.latitude;
-  const fieldLon = field.longitude;
   const initialZoom = 14;
-  const fieldBoundary = useMemo(
-    () => (field.area_ha > 0 ? circlePolygon(fieldLat, fieldLon, radiusFromHectares(field.area_ha)) : null),
-    [fieldLat, fieldLon, field.area_ha],
-  );
 
   const focusPhone = () => {
     setActiveFocus('phone');
@@ -191,31 +197,50 @@ export function FieldMapScreen({ onClose }: { onClose: () => void }) {
             centered on the exact pin -- an approximation (no surveyed
             polygon exists), same "center + radius" assumption any mapping
             tool uses when all it has is a point and an area. */}
-        {fieldBoundary && ShapeSource && FillLayer && LineLayer && (
-          <ShapeSource id="field-boundary-source" shape={fieldBoundary}>
-            <FillLayer id="field-boundary-fill" style={{ fillColor: C.accent, fillOpacity: 0.12 }} />
-            <LineLayer id="field-boundary-line" style={{ lineColor: C.accent, lineWidth: 2, lineOpacity: 0.7 }} />
-          </ShapeSource>
+        {/* Each toggle is its own layer now (field finding 2026-10-30):
+            previously both the field pin/boundary and the live phone marker
+            always rendered together regardless of which toggle was active --
+            it only moved the camera, so a field registered near the farmer's
+            actual location made the two markers overlap and look like a
+            rendering glitch. "Field Plot" now shows only the field pin +
+            boundary; "Your Phone" shows only the live location marker. */}
+        {activeFocus === 'field' && fieldBoundary && GeoJSONSource && Layer && (
+          <GeoJSONSource id="field-boundary-source" data={fieldBoundary}>
+            <Layer
+              id="field-boundary-fill"
+              type="fill"
+              source="field-boundary-source"
+              style={{ fillColor: C.accent, fillOpacity: 0.12 }}
+            />
+            <Layer
+              id="field-boundary-line"
+              type="line"
+              source="field-boundary-source"
+              style={{ lineColor: C.accent, lineWidth: 2, lineOpacity: 0.7 }}
+            />
+          </GeoJSONSource>
         )}
 
         {/* Field location marker -- a classic red map pin, tip anchored to
             the exact lat/lon (Module 60 field finding: the old flat dot
             didn't read as "this exact point" the way a pin's point does). */}
-        <Marker
-          {...({ anchor: 'bottom', coordinate: [fieldLon, fieldLat] } as any)}
-        >
-          <View style={styles.markerContainer}>
-            <View style={styles.fieldLabel}>
-              <Text style={styles.fieldLabelText}>{field.name || 'Field'}</Text>
+        {activeFocus === 'field' && (
+          <Marker
+            {...({ anchor: 'bottom', lngLat: [fieldLon, fieldLat] } as any)}
+          >
+            <View style={styles.markerContainer}>
+              <View style={styles.fieldLabel}>
+                <Text style={styles.fieldLabelText}>{field.name || 'Field'}</Text>
+              </View>
+              <RedPin size={40} />
             </View>
-            <RedPin size={40} />
-          </View>
-        </Marker>
+          </Marker>
+        )}
 
         {/* User live phone location marker */}
-        {userLocation && (
+        {activeFocus === 'phone' && userLocation && (
           <Marker
-            {...({ anchor: 'center', coordinate: [userLocation.lon, userLocation.lat] } as any)}
+            {...({ anchor: 'center', lngLat: [userLocation.lon, userLocation.lat] } as any)}
           >
             <View style={styles.markerContainer}>
               <View style={styles.phoneLabelBubble}>

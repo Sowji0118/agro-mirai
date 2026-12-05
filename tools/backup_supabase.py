@@ -2,8 +2,7 @@
 """Export the core Supabase tables to a timestamped local JSON file.
 
 Manual/ad-hoc backup for the Render free-tier deployment, which has no
-easy access to a scheduled cron job (see docs/BACKUPS.md for how and how
-often to run this). Reads SUPABASE_URL/SUPABASE_KEY the same way
+easy access to a scheduled cron job. Reads SUPABASE_URL/SUPABASE_KEY the same way
 SupabaseDataStore does; run against the same credentials as the deployed
 instance to back up its actual data.
 
@@ -21,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-# Every table SupabaseDataStore writes to (migrations/postgres/001_init.sql).
+# Every table SupabaseDataStore writes to.
 TABLES = (
     "farmers",
     "fields",
@@ -33,6 +32,13 @@ TABLES = (
     "disease_risk_alerts",
     "advisories",
     "feedback_entries",
+    "bug_reports",
+    "audit_log",
+    "conversations",
+    "chat_sessions",
+    "chat_messages",
+    "push_tokens",
+    "quota_alerts_sent",
 )
 
 

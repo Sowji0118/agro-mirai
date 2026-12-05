@@ -16,8 +16,17 @@ import pytest
 
 
 def _app():
+    """This file exercises the real two-step OTP flow on purpose (wrong
+    codes, resend cooldown, the request-otp/verify-otp split) -- OTP
+    verification is off by default now (OTP_VERIFICATION_REQUIRED), so
+    every test here opts back into the legacy path explicitly. The
+    disabled-by-default path has its own coverage in
+    test_otp_disabled_login.py."""
     store = SQLiteDataStore(":memory:")
-    return create_app({"TESTING": True, "DATA_STORE": store, "API_KEY": "x", "FARMER_ID": "y"})
+    return create_app({
+        "TESTING": True, "DATA_STORE": store, "API_KEY": "x", "FARMER_ID": "y",
+        "OTP_VERIFICATION_REQUIRED": True,
+    })
 
 
 def _request_otp(client, phone, name="Farmer", preferred_language="en"):

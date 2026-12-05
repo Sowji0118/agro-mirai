@@ -12,7 +12,7 @@ function esc(s) {
 }
 
 function api(path, opts) {
-  return fetch(path, Object.assign({ credentials: 'same-origin' }, opts || {})).then(function (r) {
+  return fetch(path, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {})).then(function (r) {
     if (r.status === 401) { var e = new Error('unauthorized'); e.code = 401; throw e; }
     if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) {
       throw new Error((b.error && b.error.message) || (path + ' → ' + r.status));
@@ -62,6 +62,8 @@ function makeBarChart(id, labels, values, color) {
     },
     options: {
       indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
         x: { beginAtZero: true, ticks: { stepSize: 1 } },
@@ -85,6 +87,7 @@ function adminApp() {
     loginPassword: '',
     loginBusy: false,
     loginError: '',
+    forgot: { show: false, step: 'email', email: '', code: '', newPassword: '', busy: false, error: '', success: '' },
     toast: { show: false, msg: '', type: 'info', _timer: null },
     confirm: { show: false, expected: '', typed: '', onConfirm: null },
     drawer: { show: false, title: '', bodyHtml: '', save: null, saving: false, error: '' },
@@ -96,6 +99,8 @@ function adminApp() {
       { view: 'bugs',     hash: 'bugs',    icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>', label: 'Bug Reports' },
       { view: 'audit',    hash: 'audit',   icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>', label: 'Audit Log' },
       { view: 'otps',     hash: 'otps',    icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>', label: 'OTP Lookup' },
+      { view: 'logs',     hash: 'logs',    icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2a2 2 0 012-2h2a2 2 0 012 2v2m-6 0h6m-9 4h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2zM9 9h.01M12 9h.01M15 9h.01"/></svg>', label: 'Live Logs' },
+      { view: 'admins',   hash: 'admins',  icon: '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>', label: 'Admins' },
     ],
 
     init() {
@@ -124,9 +129,13 @@ function adminApp() {
         self._routeFromHash();
         window.dispatchEvent(new CustomEvent('admin-authed'));
       }).catch(function (e) {
-        if (e.code === 401 && !cached) {
+        if (e.code === 401) {
           self.authed = false;
-        } else if (e.code !== 401) {
+          try {
+            localStorage.removeItem('admin_session');
+            document.cookie = "admin_auth=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+          } catch (err) {}
+        } else {
           self.loginError = 'Backend unreachable.';
         }
       });
@@ -163,7 +172,7 @@ function adminApp() {
       var h = (location.hash || '').replace(/^#\/?/, '');
       var seg = h.split('/')[0];
       var map = { '': 'overview', farmers: 'farmers', fields: 'fields',
-                  bugs: 'bugs', audit: 'audit', otps: 'otps' };
+                  bugs: 'bugs', audit: 'audit', otps: 'otps', logs: 'logs', admins: 'admins' };
       this.view = map[seg] || 'overview';
       if (this.view === 'bugs') this.unreadBugs = 0;
     },
@@ -204,6 +213,38 @@ function adminApp() {
         })
         .catch(function (e) { self.loginError = e.message || 'Sign in failed'; })
         .finally(function () { self.loginBusy = false; });
+    },
+
+    sendResetCode() {
+      var self = this;
+      self.forgot.busy = true;
+      self.forgot.error = '';
+      var body = new URLSearchParams({ email: self.forgot.email });
+      fetch('/admin/forgot-password', { method: 'POST', body: body, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function () { self.forgot.step = 'code'; })
+        .catch(function () { self.forgot.error = 'Something went wrong. Try again.'; })
+        .finally(function () { self.forgot.busy = false; });
+    },
+
+    submitResetCode() {
+      var self = this;
+      self.forgot.busy = true;
+      self.forgot.error = '';
+      self.forgot.success = '';
+      var body = new URLSearchParams({
+        email: self.forgot.email, code: self.forgot.code, new_password: self.forgot.newPassword,
+      });
+      fetch('/admin/reset-password', { method: 'POST', body: body, credentials: 'same-origin' })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error(res.d.error || 'Reset failed');
+          self.forgot.success = 'Password reset. You can sign in now.';
+          self.forgot.code = '';
+          self.forgot.newPassword = '';
+        })
+        .catch(function (e) { self.forgot.error = e.message; })
+        .finally(function () { self.forgot.busy = false; });
     },
 
     logout() {
@@ -350,6 +391,14 @@ function farmersPage() {
 
     load() {
       var self = this;
+      if (!self._delBound) {
+        self._delBound = true;
+        window.addEventListener('admin-farmer-deleted', function (e) {
+          var deletedId = e.detail;
+          self.farmers = self.farmers.filter(function (x) { return x.id !== deletedId; });
+          self.detailId = null;
+        });
+      }
       api('/v2/admin/farmers').then(function (r) { self.farmers = r.items; })
         .catch(function (e) {
           if (retryAfterAuth(e, function () { self.load(); })) return;
@@ -474,8 +523,8 @@ function farmerDetailPage() {
         onConfirm: function () {
           return api('/v2/admin/farmers/' + encodeURIComponent(self.farmer.id), { method: 'DELETE' })
             .then(function () {
-              // Navigate back to farmers list
-              self.$root.detailId = null;
+              // Notify parent farmersPage scope to clear detail view and prune deleted farmer
+              window.dispatchEvent(new CustomEvent('admin-farmer-deleted', { detail: self.farmer.id }));
             });
         },
       }}));
@@ -729,10 +778,160 @@ function otpLookupPage() {
       api('/v2/admin/otps/lookup?phone=' + encodeURIComponent(self.phone.trim()))
         .then(function (r) { self.result = r; })
         .catch(function (e) {
-          if (e.message && /not found/i.test(e.message)) self.notFound = true;
+          // Backend's actual 404 message (see /otps/lookup in admin.py) is
+          // "No recent OTP found for this number" -- "found", not "not
+          // found", so this never matched and notFound silently never
+          // triggered in production. Matches on "recent otp found" instead.
+          if (e.message && /recent otp found/i.test(e.message)) self.notFound = true;
           else self.errorMsg = e.message || 'Lookup failed';
         })
         .finally(function () { self.busy = false; });
+    },
+  };
+}
+
+// ── liveLogsPage ─────────────────────────────────────────────────────────────
+// Polls GET /v2/admin/logs (Render's own log stream) every 3s, incrementally
+// via `since` — same backend read path as the OTP lookup's backup, just not
+// filtered to otp_issued lines. No SSE on the backend for this one, so it's
+// a plain poll rather than bugReportsPage()'s EventSource.
+
+function liveLogsPage() {
+  var _timer = null;
+
+  return {
+    lines: [],
+    paused: false,
+    autoscroll: true,
+    errorMsg: '',
+    statusText: 'Connecting…',
+    _status: 'connecting',
+    _since: null,
+
+    statusStyle() {
+      return {
+        connecting: 'background:var(--line-soft);color:var(--ink-faint)',
+        connected:  'background:#dcfce7;color:#166534',
+        paused:     'background:#fef3c7;color:#92400e',
+        error:      'background:var(--danger-soft);color:var(--danger)',
+      }[this._status] || '';
+    },
+
+    levelClass(message) {
+      var m = (message || '').toLowerCase();
+      if (m.indexOf('error') !== -1 || m.indexOf('traceback') !== -1 || m.indexOf('exception') !== -1) return 'log-level-error';
+      if (m.indexOf('warn') !== -1) return 'log-level-warn';
+      if (m.indexOf('info') !== -1 || m.indexOf('otp_issued') !== -1) return 'log-level-info';
+      return '';
+    },
+
+    start() {
+      var self = this;
+      this._poll();
+      _timer = setInterval(function () { self._poll(); }, 3000);
+    },
+
+    stop() {
+      if (_timer) { clearInterval(_timer); _timer = null; }
+    },
+
+    toggle() {
+      this.paused = !this.paused;
+      this._status = this.paused ? 'paused' : 'connected';
+      this.statusText = this.paused ? 'Paused' : 'Live';
+    },
+
+    clearLines() {
+      this.lines = [];
+    },
+
+    _poll() {
+      var self = this;
+      if (self.paused) return;
+      var url = '/v2/admin/logs' + (self._since ? ('?since=' + encodeURIComponent(self._since)) : '');
+      api(url).then(function (data) {
+        if (!data.ok) {
+          self._status = 'error';
+          self.statusText = 'Error';
+          self.errorMsg = data.error || 'Render API error';
+          return;
+        }
+        self._status = 'connected';
+        self.statusText = 'Live';
+        self.errorMsg = '';
+        (data.logs || []).forEach(function (entry) {
+          self.lines.push({
+            ts: entry.timestamp ? entry.timestamp.replace('T', ' ').replace('Z', '') : '',
+            message: entry.message || '',
+            level: self.levelClass(entry.message),
+          });
+          if (entry.timestamp) self._since = entry.timestamp;
+        });
+        if (self.autoscroll) {
+          self.$nextTick(function () {
+            var el = self.$refs.console;
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+        }
+      }).catch(function (e) {
+        if (retryAfterAuth(e, function () { self._poll(); })) return;
+        self._status = 'error';
+        self.statusText = 'Connection failed';
+      });
+    },
+  };
+}
+
+// ── adminsPage ───────────────────────────────────────────────────────────────
+
+function adminsPage() {
+  return {
+    admins: [],
+    showAdd: false,
+    busy: false,
+    error: '',
+    newAdmin: { name: '', email: '', password: '' },
+
+    load() {
+      var self = this;
+      api('/v2/admin/admins').then(function (r) {
+        self.admins = r.items;
+      }).catch(function (e) {
+        if (retryAfterAuth(e, function () { self.load(); })) return;
+        window.dispatchEvent(new CustomEvent('admin-toast', { detail: { msg: e.message, type: 'error' } }));
+      });
+    },
+
+    create() {
+      var self = this;
+      self.busy = true;
+      self.error = '';
+      apiJSON('/v2/admin/admins', 'POST', self.newAdmin)
+        .then(function () {
+          self.showAdd = false;
+          self.newAdmin = { name: '', email: '', password: '' };
+          self.load();
+          window.dispatchEvent(new CustomEvent('admin-toast', { detail: { msg: 'Admin created', type: 'success' } }));
+        })
+        .catch(function (e) { self.error = e.message; })
+        .finally(function () { self.busy = false; });
+    },
+
+    revoke(a) {
+      var self = this;
+      window.dispatchEvent(new CustomEvent('admin-confirm', {
+        detail: {
+          expected: a.email,
+          onConfirm: function () {
+            return api('/v2/admin/admins/' + a.id, { method: 'DELETE' }).then(function () {
+              self.load();
+              window.dispatchEvent(new CustomEvent('admin-toast', { detail: { msg: 'Admin access revoked', type: 'success' } }));
+            }).catch(function (e) {
+              window.dispatchEvent(new CustomEvent('admin-toast', { detail: { msg: e.message, type: 'error' } }));
+            });
+          },
+        },
+      }));
     },
   };
 }
@@ -748,4 +947,6 @@ document.addEventListener('alpine:init', function () {
   Alpine.data('bugReportsPage',   bugReportsPage);
   Alpine.data('auditLogPage',     auditLogPage);
   Alpine.data('otpLookupPage',    otpLookupPage);
+  Alpine.data('liveLogsPage',     liveLogsPage);
+  Alpine.data('adminsPage',       adminsPage);
 });

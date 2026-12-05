@@ -126,6 +126,11 @@ class DiseaseRiskAlert:
     window_end_at: datetime | None = None
     recommended_action: str | None = None
     source: str | None = None  # Module 21: "cnn" | "environmental" | "environmental_fallback"
+    # The scanned photo itself, stored server-side so it survives a reinstall/
+    # new device/re-login (2026-10-30) -- base64 data URI, same pattern as
+    # Farmer.photo_url (no file-storage service exists yet). Resized before
+    # storage, same lesson as the profile-photo fix earlier this project.
+    photo_url: str | None = None
 
 
 @dataclass
@@ -197,3 +202,49 @@ class Conversation:
     language: str
     created_at: datetime
     field_id: str | None = None
+
+
+@dataclass
+class ChatSession:
+    """A floating-chatbot thread (Module 58): one row per conversation the
+    farmer starts with the assistant, so sessions persist across app
+    restarts and devices, same as Conversation does for voice Q&A."""
+
+    id: str
+    farmer_id: str
+    created_at: datetime
+    updated_at: datetime
+    title: str | None = None
+
+
+@dataclass
+class PushToken:
+    """One Expo push token for one of a farmer's devices (Module 59). A
+    farmer can have several (multiple devices, or a reinstall that got a
+    new token) -- the token string itself is the dedup key, not farmer_id,
+    so a stale token from an old install never silently overwrites a
+    current one from a different device."""
+
+    id: str
+    farmer_id: str
+    token: str
+    created_at: datetime
+    updated_at: datetime
+    platform: str = "android"
+
+
+@dataclass
+class ChatMessage:
+    """One turn in a ChatSession. ``chart``/``cards`` are the structured
+    JSON blocks the chat route attaches (trend chart from the model,
+    grounded crop/irrigation/disease cards from the farmer's own real
+    records) -- stored as JSON so the thread renders identically on reopen."""
+
+    id: str
+    session_id: str
+    farmer_id: str
+    role: str  # "user" | "assistant"
+    content: str
+    created_at: datetime
+    chart: dict | None = None
+    cards: list[dict] = field(default_factory=list)

@@ -121,20 +121,21 @@ why a `role` field was chosen over a separate `AdminUser` entity).
 
 ## `disease_alert_source`
 
-Module 21 (extended by the AI cascade restructure, see
-`scratch/restructure-plan.md` / `decisions/`). Which path produced a given
-`DiseaseRiskAlert`.
+Module 21 (extended by the multi-tier plant disease vision cascade). Which
+path produced a given `DiseaseRiskAlert`.
 
-- `vision_llm` — a vision-capable LLM read the photo directly, ahead of
-  the CNN tier (cascade restructure, new tier 1)
-- `cnn` — `ImageDiseaseRiskModel` via `POST /fields/{field_id}/disease-risk/image`
-  (tier 2, when the vision tier is unavailable or its reply is unusable)
+- `vision_simple` — lightweight vision-LLM photo classification tier
+- `vision_llm` — multimodal vision LLM (OpenRouter / Groq fallback) photo diagnosis
+- `vision_llm_not_a_plant` — vision LLM determined the uploaded image is not a plant/leaf
+- `kindwise_fallback` — Kindwise / Plant.id external API fallback tier
+- `plant_disease_api` — Plant disease external API photo classification
+- `plant_disease_api_not_a_plant` — Plant disease API determined the image is not a plant/leaf
+- `cnn` — `ImageDiseaseRiskModel` / ONNX CNN service via `POST /fields/{field_id}/disease-risk/image`
 - `environmental` — the rule-based `DiseaseRiskModel`, called directly
   (no image submitted at all)
 - `environmental_fallback` — an image was submitted but every image tier
-  (vision LLM and CNN) was unreachable/timed out/errored/unusable, so the
-  rule-based model was used instead (the hard fallback requirement —
-  never a 500)
+  was unreachable/timed out/errored/unusable (or biological leaf gate rejected
+  an unclear upload), so the rule-based model was used instead (never a 500)
 
 ## `crop_recommendation_source`
 

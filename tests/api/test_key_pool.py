@@ -51,3 +51,13 @@ def test_skips_unset_slots(monkeypatch):
     monkeypatch.setenv("TESTPROV_3", "k3")
     pool = KeyPool("testprov", "TESTPROV")
     assert pool.key_count() == 2
+
+
+def test_candidate_keys_returns_unique_usable_keys_in_round_robin_order(monkeypatch):
+    monkeypatch.setenv("TESTPROV_1", "k1")
+    monkeypatch.setenv("TESTPROV_2", "k2")
+    monkeypatch.setenv("TESTPROV_3", "k3")
+    pool = KeyPool("testprov", "TESTPROV", cooldown_s=60.0)
+    pool.mark_rate_limited("k2")
+    assert pool.candidate_keys() == ["k1", "k3"]
+    assert pool.candidate_keys() == ["k3", "k1"]

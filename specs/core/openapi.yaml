@@ -136,14 +136,14 @@ paths:
       - $ref: '#/components/parameters/FieldId'
     post:
       summary: |
-        Module 21. Submit a leaf photo for CNN-based disease-risk
-        classification. Calls the standalone CNN inference service
-        (CNN_SERVICE_URL) with a bounded timeout; on any failure to
-        reach it (unreachable, timeout, error), falls back to the
-        existing rule-based environmental DiseaseRiskModel and still
-        returns a valid 200 DiseaseRiskAlert — never a 500. The
-        resulting alert's `source` field ("cnn" |
-        "environmental_fallback") records which path was actually used.
+        Module 21 & Vision Cascade. Submit a leaf photo for plant disease
+        classification. Tries the configured multimodal image tiers in order
+        (vision_simple -> vision_llm -> external plant disease APIs /
+        ONNX CNN service via CNN_SERVICE_URL) with bounded timeouts; on
+        non-plant images returns `*_not_a_plant`, and on any tier failure
+        falls back to the rule-based environmental DiseaseRiskModel so it
+        still returns a valid 200 DiseaseRiskAlert — never a 500. The
+        resulting alert's `source` field records which path was used.
       requestBody:
         required: true
         content:
@@ -558,7 +558,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/FieldId'
     post:
-      summary: Session-authenticated equivalent of POST /fields/{field_id}/disease-risk/image (Module 21). Same CNN-vs-environmental-fallback contract — see that path's description.
+      summary: Session-authenticated equivalent of POST /fields/{field_id}/disease-risk/image (Module 21 + Vision Cascade). Same multi-tier image classification and environmental-fallback contract — see that path's description.
       security: [ { sessionCookie: [] } ]
       requestBody:
         required: true
@@ -1088,6 +1088,301 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v2/soil-type-suggestion:
+    get:
+      summary: Nearest-match soil type suggestion from SoilGrids pH and organic carbon at coordinates.
+      security: [ { sessionCookie: [] } ]
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number } }
+        - { name: lon, in: query, required: true, schema: { type: number } }
+      responses:
+        '200':
+          description: Suggested soil_type (nullable) and raw SoilGrids measurements.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v2/translate:
+    post:
+      summary: Translate server-generated English strings into a supported regional language (with graceful fallback to original text).
+      security: [ { sessionCookie: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texts, target_lang]
+              properties:
+                texts: { type: array, maxItems: 10, items: { type: string } }
+                target_lang: { type: string, enum: [en, kn, te, hi] }
+      responses:
+        '200':
+          description: Translated text array plus boolean flag indicating whether translation succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [texts, translated]
+                properties:
+                  texts: { type: array, items: { type: string } }
+                  translated: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v2/conversations:
+    get:
+      summary: List farmer's saved voice Q&A transcripts (optionally filtered by field_id).
+      security: [ { sessionCookie: [] } ]
+      parameters:
+        - { name: field_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Recent conversations for the signed-in farmer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversations]
+                properties:
+                  conversations:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Save a client/server voice Q&A transcript turn.
+      security: [ { sessionCookie: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question, answer]
+              properties:
+                id: { type: string, format: uuid }
+                field_id: { type: string, format: uuid, nullable: true }
+                question: { type: string }
+                answer: { type: string }
+                lang: { type: string }
+                ts: { type: integer }
+      responses:
+        '201':
+          description: Saved conversation record.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v2/chat:
+    post:
+      summary: Multi-turn grounded text chat assistant with optional chart and advisory card attachments.
+      security: [ { sessionCookie: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string }
+                session_id: { type: string, format: uuid }
+                language: { type: string, enum: [en, kn, te, hi] }
+      responses:
+        '200':
+          description: Assistant reply, optional chart spec, grounded cards, session_id, and source (llm or rule_based).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v2/chat/sessions:
+    get:
+      summary: List chat sessions owned by the signed-in farmer.
+      security: [ { sessionCookie: [] } ]
+      responses:
+        '200':
+          description: Array of chat sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v2/chat/sessions/{session_id}/messages:
+    parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: List messages in a chat session owned by the signed-in farmer.
+      security: [ { sessionCookie: [] } ]
+      responses:
+        '200':
+          description: Session metadata and ordered messages.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v2/push-tokens:
+    post:
+      summary: Register or refresh an Expo push notification token for the signed-in farmer.
+      security: [ { sessionCookie: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+                platform: { type: string }
+      responses:
+        '200':
+          description: Token stored.
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } }, required: [ok] }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      summary: Unregister an Expo push token on sign-out or account removal.
+      security: [ { sessionCookie: [] } ]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token: { type: string }
+      responses:
+        '200':
+          description: Token deleted (if provided and owned).
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } }, required: [ok] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v2/admin/overview:
+    get:
+      summary: 'Admin only: aggregate counts, feedback metrics, and otp_dev_mode status.'
+      security: [ { sessionCookie: [] } ]
+      responses:
+        '200':
+          description: Overview statistics object.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v2/admin/admins:
+    get:
+      summary: 'Admin only: list all admin users.'
+      security: [ { sessionCookie: [] } ]
+      responses:
+        '200':
+          description: List of admin records.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object, additionalProperties: true } }
+                required: [items]
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: 'Admin only: create or promote an admin user.'
+      security: [ { sessionCookie: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '201':
+          description: Created admin user.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v2/admin/admins/{farmer_id}:
+    parameters:
+      - name: farmer_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      summary: 'Admin only: revoke admin role for another admin user.'
+      security: [ { sessionCookie: [] } ]
+      responses:
+        '200':
+          description: Admin revoked.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v2/admin/otps/lookup:
+    get:
+      summary: 'Admin only: look up the most recent OTP issued for a phone number (in-memory store or Render logs).'
+      security: [ { sessionCookie: [] } ]
+      parameters:
+        - { name: phone, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Matching recent OTP entry.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v2/admin/logs:
+    get:
+      summary: 'Admin only: recent backend log lines fetched from Render API.'
+      security: [ { sessionCookie: [] } ]
+      parameters:
+        - { name: since, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Log fetch result with ok flag and logs array.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
 components:
 
   securitySchemes:
@@ -1321,26 +1616,6 @@ components:
           enum: [rice, maize, chickpea, kidneybeans, pigeonpeas, mothbeans, mungbean, blackgram, lentil, pomegranate, banana, mango, grapes, watermelon, muskmelon, apple, orange, papaya, coconut, cotton, jute, coffee]
         sown_on: { type: string, format: date, nullable: true }
 
-    FieldUpdate:
-      description: Module 23 (A5). Every property optional (partial update); at least one must be present.
-      type: object
-      minProperties: 1
-      properties:
-        name: { type: string }
-        latitude: { type: number, minimum: -90, maximum: 90 }
-        longitude: { type: number, minimum: -180, maximum: 180 }
-        area_ha: { type: number, minimum: 0 }
-        elevation_m: { type: number, nullable: true }
-        soil_type:
-          type: string
-          nullable: true
-          enum: [alluvial, black, red, laterite, mountain, desert, saline, peaty, unknown]
-        current_crop:
-          type: string
-          nullable: true
-          enum: [rice, maize, chickpea, kidneybeans, pigeonpeas, mothbeans, mungbean, blackgram, lentil, pomegranate, banana, mango, grapes, watermelon, muskmelon, apple, orange, papaya, coconut, cotton, jute, coffee]
-        sown_on: { type: string, format: date, nullable: true }
-
     CropRecommendation:
       type: object
       required: [id, field_id, created_at, recommended_crop, confidence]
@@ -1410,8 +1685,8 @@ components:
         recommended_action: { type: string }
         source:
           type: string
-          description: Module 21 additive. Which path produced this alert.
-          enum: [cnn, environmental, environmental_fallback]
+          description: Module 21 & vision cascade additive. Which path produced this alert.
+          enum: [vision_simple, vision_llm, vision_llm_not_a_plant, kindwise_fallback, plant_disease_api, plant_disease_api_not_a_plant, cnn, environmental, environmental_fallback]
 
     Advisory:
       type: object

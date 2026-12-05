@@ -3,9 +3,8 @@
 Talks to Supabase Postgres via the ``supabase-py`` client (PostgREST
 under the hood), against the tables created by
 ``migrations/postgres/001_init.sql`` (applied out-of-band via the
-``supabase`` CLI — see ``docs/TOOLING.md`` and
-``decisions/0005-migration-generation.md``; this module never runs DDL
-itself).
+``supabase`` CLI — see ``decisions/0005-migration-generation.md``;
+this module never runs DDL itself).
 
 Credentials come from ``SUPABASE_URL`` / ``SUPABASE_KEY`` env vars
 (placeholders documented in ``.env.example``, never committed for real).
@@ -13,6 +12,7 @@ Construction raises ``RuntimeError`` immediately if either is unset —
 callers (including the parity test suite) are expected to catch that and
 skip rather than limp along without a backend.
 """
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -21,6 +21,8 @@ from agro_mirai.persistence.models import (
     Advisory,
     AuditLogEntry,
     BugReport,
+    ChatMessage,
+    ChatSession,
     Conversation,
     CropRecommendation,
     DiseaseRiskAlert,
@@ -29,6 +31,7 @@ from agro_mirai.persistence.models import (
     Field_,
     IrrigationAdvice,
     NDVIReading,
+    PushToken,
     SoilSample,
     WeatherReading,
 )
@@ -75,9 +78,28 @@ class SupabaseDataStore:
                 "SUPABASE_URL and SUPABASE_KEY must be set to construct SupabaseDataStore "
                 "(see .env.example)"
             )
-        from supabase import Client, create_client  # local import: optional dep
+        from supabase import Client, ClientOptions, create_client  # local import: optional dep
 
-        self._client: Client = create_client(url, key)
+        # Module 60: seen live -- a request every so often hit
+        # httpx.ReadError ("Resource temporarily unavailable") 500ing
+        # otherwise-simple single-query admin routes (list_all_farmers,
+        # not just the per-field loops). Root cause: Supabase/its load
+        # balancer silently closes an idle keep-alive connection
+        # server-side; the client's own pool doesn't find out until it
+        # tries to reuse that already-dead socket. A short
+        # keepalive_expiry makes httpx proactively drop a connection
+        # before it goes stale enough to hit this, and HTTPTransport's
+        # own `retries` covers the rare case that still slips through by
+        # silently retrying once at the transport level -- no call site
+        # anywhere in this file needs to know this ever happens.
+        import httpx
+
+        httpx_client = httpx.Client(
+            limits=httpx.Limits(max_keepalive_connections=10, keepalive_expiry=5.0),
+            transport=httpx.HTTPTransport(retries=1),
+            timeout=120,
+        )
+        self._client: Client = create_client(url, key, options=ClientOptions(httpx_client=httpx_client))
 
     # --- Farmer ---
     def get_farmer(self, farmer_id: str) -> Farmer | None:
@@ -144,6 +166,39 @@ class SupabaseDataStore:
             .execute()
         )
         return [self._row_to_field(r) for r in res.data]
+
+    def list_all_disease_risk_alerts(self, limit: int = 500) -> list[DiseaseRiskAlert]:
+        """Module 60. Admin-only, unscoped -- one query for the whole
+        system instead of routes/admin.py's old one-query-per-field loop."""
+        res = (
+            self._client.table("disease_risk_alerts")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return [self._row_to_disease(r) for r in res.data]
+
+    def list_all_advisories(self, limit: int = 500) -> list[Advisory]:
+        """Module 60. Admin-only, unscoped -- see list_all_disease_risk_alerts."""
+        res = (
+            self._client.table("advisories")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return [self._row_to_advisory(r) for r in res.data]
+
+    def count_disease_risk_alerts_by_source(self, sources: list[str]) -> int:
+        res = (
+            self._client.table("disease_risk_alerts")
+            .select("id", count="exact")
+            .in_("source", sources)
+            .limit(1)
+            .execute()
+        )
+        return res.count or 0
 
     def list_all_feedback_with_advisories(
         self, limit: int = 2000
@@ -579,6 +634,7 @@ class SupabaseDataStore:
             "window_end_at": _dt(alert.window_end_at),
             "recommended_action": alert.recommended_action,
             "source": alert.source,
+            "photo_url": alert.photo_url,
         }
         try:
             self._client.table("disease_risk_alerts").upsert(payload).execute()
@@ -610,6 +666,7 @@ class SupabaseDataStore:
             window_end_at=_parse_dt(row["window_end_at"]) if row.get("window_end_at") else None,
             recommended_action=row.get("recommended_action"),
             source=row.get("source"),
+            photo_url=row.get("photo_url"),
         )
 
     # --- Advisory ---
@@ -914,6 +971,146 @@ class SupabaseDataStore:
             question=row["question"],
             answer=row["answer"],
             language=row["language"],
+            created_at=_parse_dt(row["created_at"]),
+        )
+
+    # --- Chat sessions (Module 58, floating chatbot) ---
+    def save_push_token(self, farmer_id: str, token: PushToken) -> PushToken:
+        if not _is_uuid(farmer_id):
+            raise NotFoundError(f"farmer {farmer_id} not found")
+        payload = {
+            "id": token.id,
+            "farmer_id": farmer_id,
+            "token": token.token,
+            "platform": token.platform,
+            "created_at": _dt(token.created_at),
+            "updated_at": _dt(token.updated_at),
+        }
+        try:
+            self._client.table("push_tokens").upsert(payload, on_conflict="token").execute()
+        except Exception as e:
+            raise ConflictError(str(e)) from e
+        return token
+
+    def list_push_tokens(self, farmer_id: str) -> list[PushToken]:
+        if not _is_uuid(farmer_id):
+            return []
+        res = self._client.table("push_tokens").select("*").eq("farmer_id", farmer_id).execute()
+        return [
+            PushToken(
+                id=r["id"], farmer_id=r["farmer_id"], token=r["token"], platform=r.get("platform") or "android",
+                created_at=_parse_dt(r["created_at"]), updated_at=_parse_dt(r["updated_at"]),
+            )
+            for r in res.data
+        ]
+
+    def delete_push_token(self, farmer_id: str, token: str) -> None:
+        # Scoped by farmer_id -- see sqlite_store's matching comment: without
+        # this, any signed-in farmer could unregister any other farmer's device.
+        if not _is_uuid(farmer_id):
+            return
+        self._client.table("push_tokens").delete().eq("token", token).eq("farmer_id", farmer_id).execute()
+
+    def list_farmer_ids_with_push_tokens(self) -> list[str]:
+        res = self._client.table("push_tokens").select("farmer_id").execute()
+        return list({r["farmer_id"] for r in res.data})
+
+    def has_quota_alert_sent_today(self, pool: str, alert_date: str) -> bool:
+        res = (
+            self._client.table("quota_alerts_sent").select("pool")
+            .eq("pool", pool).eq("alert_date", alert_date).limit(1).execute()
+        )
+        return bool(res.data)
+
+    def mark_quota_alert_sent(self, pool: str, alert_date: str, sent_at) -> None:
+        try:
+            self._client.table("quota_alerts_sent").insert(
+                {"pool": pool, "alert_date": alert_date, "sent_at": _dt(sent_at)}
+            ).execute()
+        except Exception:
+            pass  # already marked (unique violation) -- fine, that's the point of this table
+
+    def save_chat_session(self, farmer_id: str, session: ChatSession) -> ChatSession:
+        if not _is_uuid(farmer_id):
+            raise NotFoundError(f"farmer {farmer_id} not found")
+        payload = {
+            "id": session.id,
+            "farmer_id": farmer_id,
+            "title": session.title,
+            "created_at": _dt(session.created_at),
+            "updated_at": _dt(session.updated_at),
+        }
+        try:
+            self._client.table("chat_sessions").upsert(payload).execute()
+        except Exception as e:
+            raise ConflictError(str(e)) from e
+        return session
+
+    def list_chat_sessions(self, farmer_id: str, limit: int = 50) -> list[ChatSession]:
+        if not _is_uuid(farmer_id):
+            return []
+        res = (
+            self._client.table("chat_sessions").select("*").eq("farmer_id", farmer_id)
+            .order("updated_at", desc=True).limit(limit).execute()
+        )
+        return [self._row_to_chat_session(r) for r in res.data]
+
+    def get_chat_session(self, farmer_id: str, session_id: str) -> ChatSession | None:
+        if not _is_uuid(farmer_id) or not _is_uuid(session_id):
+            return None
+        res = (
+            self._client.table("chat_sessions").select("*")
+            .eq("id", session_id).eq("farmer_id", farmer_id).limit(1).execute()
+        )
+        if not res.data:
+            return None
+        return self._row_to_chat_session(res.data[0])
+
+    def save_chat_message(self, farmer_id: str, message: ChatMessage) -> ChatMessage:
+        if not _is_uuid(farmer_id):
+            raise NotFoundError(f"farmer {farmer_id} not found")
+        payload = {
+            "id": message.id,
+            "session_id": message.session_id,
+            "farmer_id": farmer_id,
+            "role": message.role,
+            "content": message.content,
+            "chart_json": json.dumps(message.chart) if message.chart is not None else None,
+            "cards_json": json.dumps(message.cards) if message.cards else None,
+            "created_at": _dt(message.created_at),
+        }
+        try:
+            self._client.table("chat_messages").insert(payload).execute()
+        except Exception as e:
+            raise ConflictError(str(e)) from e
+        return message
+
+    def list_chat_messages(
+        self, farmer_id: str, session_id: str, limit: int = 200
+    ) -> list[ChatMessage]:
+        if not _is_uuid(farmer_id) or not _is_uuid(session_id):
+            return []
+        res = (
+            self._client.table("chat_messages").select("*")
+            .eq("farmer_id", farmer_id).eq("session_id", session_id)
+            .order("created_at", desc=False).limit(limit).execute()
+        )
+        return [self._row_to_chat_message(r) for r in res.data]
+
+    @staticmethod
+    def _row_to_chat_session(row: dict) -> ChatSession:
+        return ChatSession(
+            id=row["id"], farmer_id=row["farmer_id"], title=row.get("title"),
+            created_at=_parse_dt(row["created_at"]), updated_at=_parse_dt(row["updated_at"]),
+        )
+
+    @staticmethod
+    def _row_to_chat_message(row: dict) -> ChatMessage:
+        return ChatMessage(
+            id=row["id"], session_id=row["session_id"], farmer_id=row["farmer_id"],
+            role=row["role"], content=row["content"],
+            chart=json.loads(row["chart_json"]) if row.get("chart_json") else None,
+            cards=json.loads(row["cards_json"]) if row.get("cards_json") else [],
             created_at=_parse_dt(row["created_at"]),
         )
 

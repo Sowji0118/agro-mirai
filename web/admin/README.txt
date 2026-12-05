@@ -21,11 +21,11 @@ Flask backend, so the session cookie is first-party.
             after CI passes; see docs/TOOLING.md's "CI/CD (Module 50)"
             section).
 
-Reachable at two public URLs, same deployment: agromirai-admin.vercel.app/
-(root) and agromirai.vercel.app/admin/* (reverse-proxied via
-web/landing/vercel.json, which forwards style.css/admin.js/favicon.ico
-explicitly by name since this is a plain static site with stable
-filenames, not a hashed build).
+Reachable at two public URLs when deployed on Vercel: the standalone Admin
+Vercel URL at root (`/`), and `<landing-domain>.vercel.app/admin/*`
+(reverse-proxied via web/landing/vercel.json, which forwards
+style.css/admin.js/favicon.ico explicitly by name since this is a plain
+static site with stable filenames, not a hashed build).
 
 Backend must run with a cookie that survives this setup: FLASK_ENV=production
 (Secure cookie, https) or, for plain http local testing, SESSION_COOKIE_SAMESITE=Lax.

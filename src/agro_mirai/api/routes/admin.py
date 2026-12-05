@@ -7,6 +7,7 @@ scope (decisions/0017) was superseded.
 """
 import dataclasses
 import json
+import logging
 import time
 from collections import Counter
 
@@ -14,7 +15,7 @@ from flask import Blueprint, Response, current_app, g, jsonify, request
 
 from agro_mirai.api.audit import write_audit_log
 from agro_mirai.api.errors import ApiError
-from agro_mirai.api.render_logs import find_latest_otp, seconds_old
+from agro_mirai.api.render_logs import fetch_recent_logs, find_latest_otp, seconds_old
 from agro_mirai.api.routes.auth_v2 import _normalize_phone
 from agro_mirai.api.serializers import drop_unset_source, farmer_to_public_json, to_json
 from agro_mirai.api.session_auth import require_admin
@@ -22,7 +23,39 @@ from agro_mirai.auth.otp import otp_store
 from agro_mirai.auth.validation import validate_phone
 from agro_mirai.feedback.aggregator import FeedbackAggregator
 
+logger = logging.getLogger(__name__)
+
 admin_bp = Blueprint("admin", __name__, url_prefix="/v2/admin")
+
+
+def _fk_violation_error_types() -> tuple[type[Exception], ...]:
+    """Both backing stores can raise a foreign-key-violation error on
+    delete, but as different exception types: sqlite3.IntegrityError
+    (tests/dev/offline fallback) or postgrest.exceptions.APIError (prod,
+    Supabase). Imported lazily/defensively so this module never fails to
+    import if postgrest isn't installed in a given environment."""
+    import sqlite3
+    types: list[type[Exception]] = [sqlite3.IntegrityError]
+    try:
+        from postgrest.exceptions import APIError
+        types.append(APIError)
+    except ImportError:
+        pass
+    return tuple(types)
+
+
+_FK_VIOLATION_ERRORS = _fk_violation_error_types()
+
+
+def _is_fk_violation(e: Exception) -> bool:
+    """True only for an actual foreign-key-violation, not just any error
+    of these exception types -- Postgres code 23503, or sqlite's
+    "FOREIGN KEY constraint failed" message. Anything else re-raises as
+    a real 500 instead of being mislabeled a 409."""
+    code = getattr(e, "code", None)
+    if code == "23503":
+        return True
+    return "FOREIGN KEY constraint failed" in str(e)
 
 
 def _bug_report_events(store, poll_interval: float = 2.0, max_iterations: int | None = None,
@@ -73,12 +106,17 @@ def stream_bug_reports():
 @admin_bp.get("/farmers")
 @require_admin
 def list_farmers():
+    """Used to issue one list_fields() query per farmer just to compute
+    field_count -- N round trips for N farmers, the same pattern fixed
+    in build_overview/list_scans/list_advisories (see that commit). One
+    list_all_fields() call plus an in-memory Counter instead."""
     store = current_app.extensions["data_store"]
     farmers = store.list_all_farmers()
-    items = []
-    for f in farmers:
-        field_count = len(store.list_fields(f.id, limit=1000))
-        items.append({**farmer_to_public_json(f), "field_count": field_count})
+    field_counts = Counter(f.farmer_id for f in store.list_all_fields())
+    items = [
+        {**farmer_to_public_json(f), "field_count": field_counts.get(f.id, 0)}
+        for f in farmers
+    ]
     return jsonify({"items": items}), 200
 
 
@@ -112,13 +150,88 @@ def patch_farmer(farmer_id):
 @admin_bp.delete("/farmers/<farmer_id>")
 @require_admin
 def delete_farmer(farmer_id):
+    """Blocked (409, not a 500) when this farmer is an admin who has their
+    own audit_log history -- admin_farmer_id is NOT NULL REFERENCES
+    farmers(id) with no ON DELETE clause (migrations 010), by design:
+    audit_log is meant to be an immutable "who did what" record, so
+    nulling out the attribution on delete would itself corrupt that
+    record. The fix is telling the caller clearly, not swallowing it."""
     store = current_app.extensions["data_store"]
     farmer = store.get_farmer(farmer_id)
     if farmer is None:
         raise ApiError(404, "NOT_FOUND", "Farmer not found")
-    store.delete_farmer(farmer_id)
+    try:
+        store.delete_farmer(farmer_id)
+    except _FK_VIOLATION_ERRORS as e:
+        if not _is_fk_violation(e):
+            raise
+        raise ApiError(
+            409, "CONFLICT",
+            "Can't delete: this account has its own audit log history "
+            "(it performed admin actions that are still on record).",
+        ) from e
     write_audit_log(store, g.farmer_id, "farmer.delete", "farmer", farmer_id, farmer, None)
     return jsonify({"deleted": True}), 200
+
+
+@admin_bp.get("/admins")
+@require_admin
+def list_admins():
+    store = current_app.extensions["data_store"]
+    admins = [f for f in store.list_all_farmers() if f.role == "admin"]
+    return jsonify({"items": [farmer_to_public_json(f) for f in admins]}), 200
+
+
+@admin_bp.post("/admins")
+@require_admin
+def create_admin():
+    import uuid
+    from datetime import datetime, timezone
+
+    from agro_mirai.auth.password import hash_password
+    from agro_mirai.persistence.models import Farmer
+
+    body = request.get_json(silent=True) or {}
+    email = (body.get("email") or "").strip().lower()
+    password = body.get("password") or ""
+    name = (body.get("name") or "").strip() or email.split("@")[0]
+    if not email or "@" not in email:
+        raise ApiError(400, "INVALID_INPUT", "A valid email is required")
+    if len(password) < 8:
+        raise ApiError(400, "INVALID_INPUT", "Password must be at least 8 characters")
+    store = current_app.extensions["data_store"]
+    if store.get_farmer_by_email(email) is not None:
+        raise ApiError(409, "CONFLICT", "An account with this email already exists")
+    now = datetime.now(timezone.utc)
+    farmer = Farmer(
+        id=str(uuid.uuid4()),
+        created_at=now,
+        updated_at=now,
+        name=name,
+        preferred_language="en",
+        email=email,
+        password_hash=hash_password(password),
+        role="admin",
+    )
+    saved = store.save_farmer(farmer)
+    write_audit_log(store, g.farmer_id, "admin.create", "farmer", saved.id, None, saved)
+    return jsonify(farmer_to_public_json(saved)), 201
+
+
+@admin_bp.delete("/admins/<farmer_id>")
+@require_admin
+def revoke_admin(farmer_id):
+    store = current_app.extensions["data_store"]
+    farmer = store.get_farmer(farmer_id)
+    if farmer is None or farmer.role != "admin":
+        raise ApiError(404, "NOT_FOUND", "Admin not found")
+    if farmer_id == g.farmer_id:
+        raise ApiError(400, "INVALID_INPUT", "Cannot revoke your own admin access")
+    before = farmer
+    updated = dataclasses.replace(farmer, role="farmer")
+    saved = store.save_farmer(updated)
+    write_audit_log(store, g.farmer_id, "admin.revoke", "farmer", farmer_id, before, saved)
+    return jsonify({"revoked": True}), 200
 
 
 _FIELD_PATCHABLE = {"name", "latitude", "longitude", "area_ha", "elevation_m",
@@ -163,28 +276,43 @@ def feedback_summary():
 
 
 # Alerts created by an image upload carry one of these sources; the plain
-# GET /disease-risk path stores "environmental", so it is not a scan.
-_SCAN_SOURCES = {"cnn", "environmental_fallback"}
+# GET /disease-risk path stores "environmental" (and rejected uploads store
+# "*_not_a_plant"), so those are excluded from actual disease scan lists.
+_SCAN_SOURCES = {
+    "cnn",
+    "environmental_fallback",
+    "vision_simple",
+    "vision_llm",
+    "kindwise_fallback",
+    "plant_disease_api",
+}
 
 
-def _per_field(store, fetch, limit):
-    """Yield (field, records) across every farmer's fields. One query per
-    field, fine at this project's scale."""
-    for field in store.list_all_fields():
-        yield field, fetch(field.farmer_id, field.id, limit=limit)
+def _field_lookup(store) -> dict:
+    """field_id -> Field_, one query, so callers that already fetched
+    every field's scans/advisories in bulk can still attach
+    farmer_id/field_name without a second per-field round trip."""
+    return {f.id: f for f in store.list_all_fields()}
 
 
 @admin_bp.get("/scans")
 @require_admin
 def list_scans():
+    """Used to issue one Supabase query per field (N round trips for N
+    fields) via the old _per_field() helper -- a single query across
+    every field, same as list_all_farmers/list_all_fields already did,
+    replaces it. Also what used to let one flaky field's query 500 the
+    whole page (a stale pooled connection -- see the fix two commits
+    before this one); a single query has nothing to fail "per field" at
+    all, so that failure mode is gone outright, not just contained."""
     store = current_app.extensions["data_store"]
+    fields = _field_lookup(store)
     items = []
-    for field, alerts in _per_field(store, store.list_disease_risk_alerts, 200):
-        for a in alerts:
-            if a.source in _SCAN_SOURCES:
-                items.append(
-                    {**to_json(a), "farmer_id": field.farmer_id, "field_name": field.name}
-                )
+    for a in store.list_all_disease_risk_alerts(limit=2000):
+        field = fields.get(a.field_id)
+        if field is None or a.source not in _SCAN_SOURCES:
+            continue
+        items.append({**to_json(a), "farmer_id": field.farmer_id, "field_name": field.name})
     items.sort(key=lambda i: i["created_at"], reverse=True)
     return jsonify({"items": items}), 200
 
@@ -238,14 +366,30 @@ def lookup_otp():
     }), 200
 
 
+@admin_bp.get("/logs")
+@require_admin
+def live_logs():
+    """Live Logs tab (Module 54): recent lines from this service's own
+    Render log stream, read-only. ``since`` (ISO 8601 timestamp of the
+    newest line the client already has) fetches only newer lines, so the
+    dashboard can poll this every few seconds instead of re-fetching the
+    whole window. Degrades to ``ok: false`` rather than 500 when Render
+    isn't configured or reachable -- same contract as /otps/lookup."""
+    since = (request.args.get("since") or "").strip() or None
+    return jsonify(fetch_recent_logs(limit=200, start_time=since)), 200
+
+
 @admin_bp.get("/advisories")
 @require_admin
 def list_advisories():
     store = current_app.extensions["data_store"]
+    fields = _field_lookup(store)
     items = []
-    for field, advisories in _per_field(store, store.list_advisories_for_field, 50):
-        for a in advisories:
-            items.append({**drop_unset_source(to_json(a)), "farmer_id": field.farmer_id, "field_name": field.name})
+    for a in store.list_all_advisories(limit=2000):
+        field = fields.get(a.field_id)
+        if field is None:
+            continue
+        items.append({**drop_unset_source(to_json(a)), "farmer_id": field.farmer_id, "field_name": field.name})
     items.sort(key=lambda i: i["created_at"], reverse=True)
     return jsonify({"items": items}), 200
 
@@ -257,36 +401,44 @@ def build_overview(store) -> dict:
     one implementation."""
     farmers = store.list_all_farmers()
     fields = store.list_all_fields()
+    fields_by_id = {f.id: f for f in fields}
 
     language_counts = Counter(f.preferred_language for f in farmers)
     crop_counts = Counter(f.current_crop for f in fields if f.current_crop)
 
-    scan_total = 0
+    # "Total Scans" is a true system-wide count, independent of however
+    # many rows the recent-activity feed below actually pulls (only the
+    # 20 most recent items are ever shown, so 300 is already generous
+    # headroom there) -- one query each instead of the old
+    # one-query-per-field loop.
+    scan_total = store.count_disease_risk_alerts_by_source(list(_SCAN_SOURCES))
     recent = []
-    for field, alerts in _per_field(store, store.list_disease_risk_alerts, 200):
-        for a in alerts:
-            if a.source in _SCAN_SOURCES:
-                scan_total += 1
-                recent.append(
-                    {
-                        "type": "scan",
-                        "created_at": a.created_at.isoformat(),
-                        "farmer_id": field.farmer_id,
-                        "field_name": field.name,
-                        "detail": a.disease,
-                    }
-                )
-    for field, advisories in _per_field(store, store.list_advisories_for_field, 50):
-        for adv in advisories:
-            recent.append(
-                {
-                    "type": "advisory",
-                    "created_at": adv.created_at.isoformat(),
-                    "farmer_id": field.farmer_id,
-                    "field_name": field.name,
-                    "detail": adv.severity,
-                }
-            )
+    for a in store.list_all_disease_risk_alerts(limit=300):
+        field = fields_by_id.get(a.field_id)
+        if field is None or a.source not in _SCAN_SOURCES:
+            continue
+        recent.append(
+            {
+                "type": "scan",
+                "created_at": a.created_at.isoformat(),
+                "farmer_id": field.farmer_id,
+                "field_name": field.name,
+                "detail": a.disease,
+            }
+        )
+    for adv in store.list_all_advisories(limit=300):
+        field = fields_by_id.get(adv.field_id)
+        if field is None:
+            continue
+        recent.append(
+            {
+                "type": "advisory",
+                "created_at": adv.created_at.isoformat(),
+                "farmer_id": field.farmer_id,
+                "field_name": field.name,
+                "detail": adv.severity,
+            }
+        )
     recent.sort(key=lambda i: i["created_at"], reverse=True)
 
     return {
@@ -312,9 +464,22 @@ _VALID_BUG_REPORT_STATUSES = {"open", "triaged", "in_progress", "resolved"}
 @admin_bp.get("/bug-reports")
 @require_admin
 def list_bug_reports_admin():
+    """``photo_url`` is a full base64 data URI (no file-storage service
+    exists yet, same as Farmer/DiseaseRiskAlert) -- admin.js never
+    renders it anywhere in the list view, confirmed (no `photo_url`
+    reference in that file at all), so including it here was pure dead
+    weight: measured live at 282KB for this one route alone, re-fetched
+    on every single tab switch with no caching. Swapped for a cheap
+    boolean; nothing in the UI needs the actual bytes until/unless a
+    detail view is built that does."""
     store = current_app.extensions["data_store"]
     reports = store.list_all_bug_reports()
-    return jsonify({"items": [to_json(r) for r in reports]}), 200
+    items = []
+    for r in reports:
+        item = to_json(r)
+        item["has_photo"] = bool(item.pop("photo_url", None))
+        items.append(item)
+    return jsonify({"items": items}), 200
 
 
 @admin_bp.patch("/bug-reports/<bug_report_id>")
@@ -351,6 +516,25 @@ def delete_bug_report_admin(bug_report_id):
 @admin_bp.get("/audit-log")
 @require_admin
 def get_audit_log():
+    """Measured live at 338KB for this one route. write_audit_log now
+    strips embedded base64 photos from new snapshots at write time (see
+    audit.py), but that does nothing for rows already stored before that
+    existed -- strip them here too, on the way out, so this doesn't stay
+    slow for however long it takes those older rows to age out."""
+    from agro_mirai.api.audit import strip_snapshot_photos
+
     store = current_app.extensions["data_store"]
     entries = store.list_audit_log()
-    return jsonify({"items": [to_json(e) for e in entries]}), 200
+    items = []
+    for e in entries:
+        item = to_json(e)
+        for key in ("before_json", "after_json"):
+            raw = item.get(key)
+            if not raw:
+                continue
+            try:
+                item[key] = json.dumps(strip_snapshot_photos(json.loads(raw)))
+            except (ValueError, TypeError):
+                pass  # not valid JSON for some reason -- leave it as-is rather than drop it
+        items.append(item)
+    return jsonify({"items": items}), 200

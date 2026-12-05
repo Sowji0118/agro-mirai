@@ -1,7 +1,6 @@
 """Crop-recommendation LLM tier: mocked at
 agro_mirai.api.gemini_client.ask_gemini_structured -- no live Gemini key
 or quota used."""
-from unittest.mock import MagicMock
 
 from agro_mirai.api.crop_llm import llm_recommend_crop
 from agro_mirai.processing.feature_builder import FeatureVector

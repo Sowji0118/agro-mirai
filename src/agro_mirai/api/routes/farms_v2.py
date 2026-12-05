@@ -51,15 +51,17 @@ def get_me():
 def update_me():
     """Allow farmers to update their display name and preferred language.
 
-    Only ``name`` and ``preferred_language`` are mutable post-registration
-    (email and password changes are out of scope for v1 — noted in ADR 0017's
-    known limitations). At least one key must be present.
+    ``district``/``state`` are also mutable here (silently, from on-device
+    location — see mobile App.tsx's auto-detect effect) alongside the
+    manually-entered ``name``/``preferred_language`` (email and password
+    changes are out of scope for v1 — noted in ADR 0017's known
+    limitations). At least one key must be present.
     """
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         raise ApiError(400, "BAD_REQUEST", "Request body must be a JSON object")
 
-    allowed_keys = {"name", "preferred_language", "photo_url"}
+    allowed_keys = {"name", "preferred_language", "photo_url", "district", "state"}
     unknown = set(body) - allowed_keys
     if unknown:
         raise ApiError(400, "BAD_REQUEST", f"Unknown fields: {', '.join(sorted(unknown))}")
@@ -74,6 +76,8 @@ def update_me():
     new_name = body.get("name", farmer.name)
     new_lang = body.get("preferred_language", farmer.preferred_language)
     new_photo_url = body.get("photo_url", farmer.photo_url)
+    new_district = (body.get("district") or "").strip() or farmer.district if "district" in body else farmer.district
+    new_state = (body.get("state") or "").strip() or farmer.state if "state" in body else farmer.state
 
     if "name" in body:
         try:
@@ -99,8 +103,8 @@ def update_me():
         # wiped the farmer's phone number -- breaking their ability to log
         # back in via OTP (login is phone-based). Carry them over.
         phone=farmer.phone,
-        district=farmer.district,
-        state=farmer.state,
+        district=new_district,
+        state=new_state,
         email=farmer.email,
         password_hash=farmer.password_hash,
         role=farmer.role,
@@ -353,3 +357,41 @@ def field_data_summary(field_id: str):
             },
         }
     ), 200
+
+
+@farms_v2_bp.get("/soil-type-suggestion")
+@require_session_auth
+def soil_type_suggestion():
+    """Module 61: raised directly by a teammate -- a farmer picking a
+    soil type the real location data doesn't support got no feedback at
+    all. Called during field setup (FieldForm.tsx, once lat/lon is known,
+    at the soil-type step), BEFORE the field exists, so this takes
+    lat/lon as query params rather than a field_id. A suggestion, never a
+    hard override -- see soil_type_suggestion.py's docstring for why
+    there's no single "correct" answer to assert."""
+    from agro_mirai.acquisition.base import FieldInput
+    from agro_mirai.acquisition.soilgrids import SoilAdapter
+    from agro_mirai.models.soil_type_suggestion import suggest_soil_type
+
+    try:
+        lat = float(request.args.get("lat", ""))
+        lon = float(request.args.get("lon", ""))
+    except (TypeError, ValueError):
+        raise ApiError(400, "BAD_REQUEST", "lat and lon query params are required numbers")
+
+    try:
+        rows = SoilAdapter().fetch(FieldInput(latitude=lat, longitude=lon))
+    except Exception:  # noqa: BLE001 -- honest degrade, same as every other
+        # external-data path in this project: no suggestion beats a fabricated one.
+        return jsonify({"suggestion": None}), 200
+
+    row = rows[0] if rows else {}
+    ph = row.get("ph")
+    organic_carbon_pct = row.get("organic_carbon_pct")
+    result = suggest_soil_type(ph, organic_carbon_pct)
+
+    return jsonify({
+        "suggestion": result["soil_type"] if result else None,
+        "measured_ph": ph,
+        "measured_organic_carbon_pct": organic_carbon_pct,
+    }), 200

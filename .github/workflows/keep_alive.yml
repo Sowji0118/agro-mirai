@@ -11,12 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Main API (agro-mirai)
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL || 'https://agro-mirai.onrender.com/health' }}
         run: |
-          echo "Pinging https://agro-mirai.onrender.com/health..."
-          curl -s -m 30 https://agro-mirai.onrender.com/health || true
+          echo "Pinging $API_HEALTH_URL..."
+          curl -s -m 30 "$API_HEALTH_URL" || true
 
       - name: Ping CNN Service (agro-mirai-cnn)
+        env:
+          CNN_HEALTH_URL: ${{ vars.CNN_HEALTH_URL || 'https://agro-mirai-cnn.onrender.com/health' }}
         run: |
-          echo "Pinging https://agro-mirai-cnn.onrender.com/health..."
-          curl -s -m 30 https://agro-mirai-cnn.onrender.com/health || true
-
+          echo "Pinging $CNN_HEALTH_URL..."
+          curl -s -m 30 "$CNN_HEALTH_URL" || true

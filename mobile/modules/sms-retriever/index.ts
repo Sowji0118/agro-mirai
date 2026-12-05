@@ -1,9 +1,12 @@
 import { requireNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
+import { logError } from '../../src/errorLog';
 
 type SmsRetrieverNativeModule = {
   startSmsRetriever(): Promise<string | null>;
   stopSmsRetriever(): Promise<void>;
+  startSmsUserConsent(): Promise<string | null>;
+  stopSmsUserConsent(): Promise<void>;
   getAppSignatures(): string[];
 };
 
@@ -16,7 +19,12 @@ let NativeModule: SmsRetrieverNativeModule | null = null;
 if (Platform.OS === 'android') {
   try {
     NativeModule = requireNativeModule('SmsRetriever');
-  } catch {
+  } catch (e) {
+    // If this throws, BOTH startSmsRetriever and startSmsUserConsent below
+    // silently no-op forever -- logged so "neither OTP mechanism ever does
+    // anything" can be told apart from "both ran and failed independently"
+    // without needing a connected device to inspect.
+    logError('SmsRetriever.load', e);
     NativeModule = null;
   }
 }
@@ -28,16 +36,44 @@ if (Platform.OS === 'android') {
  * existing manual-entry path as the fallback, never block on this.
  */
 export async function startSmsRetriever(): Promise<string | null> {
-  if (!NativeModule) return null;
+  if (!NativeModule) {
+    logError('SmsRetriever.startSmsRetriever', 'native module not loaded');
+    return null;
+  }
   try {
     return await NativeModule.startSmsRetriever();
-  } catch {
+  } catch (e) {
+    logError('SmsRetriever.startSmsRetriever', e);
     return null;
   }
 }
 
 export async function stopSmsRetriever(): Promise<void> {
   await NativeModule?.stopSmsRetriever();
+}
+
+/**
+ * SMS User Consent API: shows a system "Allow <app> to read this SMS?"
+ * dialog for the next matching message and resolves with its full text once
+ * the farmer taps Allow (or null on Deny/dismiss). Needs no app-hash match
+ * in the message, unlike the Retriever above -- this is the fallback most
+ * Indian banking apps lean on because Retriever alone proved unreliable.
+ */
+export async function startSmsUserConsent(): Promise<string | null> {
+  if (!NativeModule) {
+    logError('SmsRetriever.startSmsUserConsent', 'native module not loaded');
+    return null;
+  }
+  try {
+    return await NativeModule.startSmsUserConsent();
+  } catch (e) {
+    logError('SmsRetriever.startSmsUserConsent', e);
+    return null;
+  }
+}
+
+export async function stopSmsUserConsent(): Promise<void> {
+  await NativeModule?.stopSmsUserConsent();
 }
 
 /** Dev utility: logs the hash to append as SMS_APP_HASH on the backend. */

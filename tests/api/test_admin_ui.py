@@ -11,7 +11,6 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-import pytest
 
 from agro_mirai.api.app import create_app
 from agro_mirai.auth.password import hash_password

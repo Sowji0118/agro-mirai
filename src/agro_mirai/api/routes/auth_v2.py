@@ -64,13 +64,61 @@ def _normalize_phone(raw) -> str:
     return cleaned
 
 
+def _request_otp_disabled(store, phone: str, farmer, is_new_farmer: bool, signup: dict | None):
+    """OTP_VERIFICATION_REQUIRED=0 (the default) path: no code issued or
+    checked, just find-or-create-and-log-in in one call. Mirrors
+    verify_otp()'s own create-on-first-success + ConflictError-race
+    handling, since this is now that same job done without a code.
+
+    Response is additive over the original always-OTP shape: ``otp_sent``
+    stays present (now always ``false``, since nothing was sent) so a
+    client that hasn't been updated yet still gets a key it recognizes,
+    and every farmer field plus ``session_token`` are added alongside
+    it -- same keys verify_otp() already returns on success, so an
+    updated client can treat this response exactly like a verify-otp
+    response."""
+    if farmer is None and signup:
+        now = datetime.now(timezone.utc)
+        farmer = Farmer(
+            id=str(uuid.uuid4()),
+            created_at=now,
+            updated_at=now,
+            name=signup["name"],
+            preferred_language=signup["preferred_language"],
+            phone=phone,
+            role="farmer",
+        )
+        try:
+            farmer = store.save_farmer(farmer)
+        except ConflictError:
+            farmer = store.get_farmer_by_phone(phone)
+    if farmer is None:
+        raise ApiError(401, "UNAUTHORIZED", "No account for this phone number")
+
+    token = issue_session(farmer.id, farmer.role)
+    payload = farmer_to_public_json(farmer)
+    payload.update({
+        "phone": phone,
+        "otp_sent": False,
+        "is_new_farmer": is_new_farmer,
+        "session_token": token,
+    })
+    return jsonify(payload), 200
+
+
 # PUBLIC — no auth required: Phone must be unauthenticated to receive OTP
 @auth_v2_bp.post("/request-otp")
 @otp_request_limiter.limit(lambda: current_app.config["OTP_RATE_LIMIT"])
 def request_otp():
     """Find-or-create the farmer by phone, then issue and "send" (log)
     an OTP. Idempotent to call again for the same phone — each call
-    overwrites any prior pending code (agro_mirai.auth.otp.OtpStore)."""
+    overwrites any prior pending code (agro_mirai.auth.otp.OtpStore).
+
+    With ``OTP_VERIFICATION_REQUIRED`` off (the default), this skips
+    straight to find-or-create-and-log-in instead: no code is issued or
+    sent, and the response carries a session_token directly, so the
+    client never needs to call /verify-otp at all. See
+    _request_otp_disabled below."""
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         raise ApiError(400, "BAD_REQUEST", "Request body must be a JSON object")
@@ -105,6 +153,9 @@ def request_otp():
                 f"preferred_language must be one of: {', '.join(sorted(V1_LANGUAGES))}",
             )
         signup = {"name": name, "preferred_language": preferred_language}
+
+    if not current_app.config["OTP_VERIFICATION_REQUIRED"]:
+        return _request_otp_disabled(store, phone, farmer, is_new_farmer, signup)
 
     test_numbers = current_app.extensions.get("otp_test_numbers") or {}
     fixed_code = test_numbers.get(phone)

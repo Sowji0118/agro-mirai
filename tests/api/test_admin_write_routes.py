@@ -4,7 +4,6 @@ api/audit.write_audit_log. See decisions/0030-admin-write-actions.md.
 """
 from __future__ import annotations
 
-import pytest
 
 from agro_mirai.api.app import create_app
 from agro_mirai.persistence.sqlite_store import SQLiteDataStore
@@ -45,7 +44,7 @@ def test_patch_farmer_updates_fields_and_writes_audit_log():
 def test_patch_farmer_ignores_non_whitelisted_fields():
     app, client = _app_and_client()
     store = app.extensions["data_store"]
-    admin = _admin_session(client, store)
+    _admin_session(client, store)
 
     from _otp_helpers import register_and_login
     register_and_login(client, "+919000000095", name="Target")
@@ -77,7 +76,7 @@ def test_patch_farmer_404_when_not_found():
 def test_delete_farmer_removes_and_audits():
     app, client = _app_and_client()
     store = app.extensions["data_store"]
-    admin = _admin_session(client, store)
+    _admin_session(client, store)
 
     from _otp_helpers import register_and_login
     register_and_login(client, "+919000000091", name="Victim")
@@ -97,7 +96,7 @@ def test_delete_farmer_removes_and_audits():
 def test_delete_farmer_404_second_time():
     app, client = _app_and_client()
     store = app.extensions["data_store"]
-    admin = _admin_session(client, store)
+    _admin_session(client, store)
 
     from _otp_helpers import register_and_login
     register_and_login(client, "+919000000092", name="Victim2")
@@ -106,6 +105,29 @@ def test_delete_farmer_404_second_time():
 
     assert client.delete(f"/v2/admin/farmers/{victim.id}").status_code == 200
     assert client.delete(f"/v2/admin/farmers/{victim.id}").status_code == 404
+
+
+def test_delete_farmer_409_when_they_have_their_own_audit_history():
+    """Regression: deleting an admin who has performed audited actions
+    hit a bare 500 in production (audit_log.admin_farmer_id is NOT NULL
+    REFERENCES farmers(id) with no ON DELETE clause -- see
+    migrations/{postgres,sqlite}/010_admin_write_actions.sql). The route
+    must turn that FK violation into a clear 409, not a 500, and must
+    leave the admin account and their audit trail intact."""
+    app, client = _app_and_client()
+    store = app.extensions["data_store"]
+    admin = _admin_session(client, store)
+
+    # admin's own PATCH above writes an audit_log row attributed to them
+    client.patch(f"/v2/admin/farmers/{admin.id}", json={"district": "Bellary"})
+    assert len(store.list_audit_log()) == 1
+
+    resp = client.delete(f"/v2/admin/farmers/{admin.id}")
+    assert resp.status_code == 409
+    assert resp.get_json()["error"]["code"] == "CONFLICT"
+
+    assert store.get_farmer(admin.id) is not None
+    assert len(store.list_audit_log()) == 1
 
 
 def test_non_admin_gets_403_on_write_routes():
@@ -119,7 +141,7 @@ def test_non_admin_gets_403_on_write_routes():
 def test_patch_field_and_delete_field():
     app, client = _app_and_client()
     store = app.extensions["data_store"]
-    admin = _admin_session(client, store)
+    _admin_session(client, store)
 
     from _otp_helpers import register_and_login
     register_and_login(client, "+919000000094", name="Owner")

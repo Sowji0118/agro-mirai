@@ -68,3 +68,21 @@ jobs:
         run: |
           pip install ruff
           ruff check src tools tests
+
+  test-admin-js:
+    # web/admin's Vitest unit tests (page components in admin.js) --
+    # separate job/working-directory from the Python suite above. Deploy
+    # (Vercel) only fires once the whole CI workflow succeeds, so a
+    # broken admin.js test blocks production the same as a broken
+    # backend test does.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test

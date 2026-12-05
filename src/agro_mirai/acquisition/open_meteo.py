@@ -23,7 +23,6 @@ from .base import (
     Adapter,
     FieldInput,
     SourceResponseError,
-    SourceUnavailableError,
     iso_from_date,
     iso_from_minute,
     new_id,

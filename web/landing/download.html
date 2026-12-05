@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Download AGRO MIRAI Android App (v2.2.2)</title>
-<meta name="description" content="Download the AGRO MIRAI Android APK (v2.2.2, 54.4 MB) — direct high-speed download with zero redirects and full installation guide.">
-<link rel="canonical" href="https://agromirai.vercel.app/download">
+<title>Download AGRO MIRAI Android App</title>
+<meta name="description" content="Download the AGRO MIRAI Android APK from official GitHub Releases with full installation guide.">
+<link rel="canonical" href="https://agro-mirai.vercel.app/download">
 <meta name="theme-color" content="#3f6b3a">
 
 <!-- Favicons / app icons -->
@@ -295,22 +295,20 @@
     <p id="status-sub">If your download does not begin in 3 seconds, tap the direct button below.</p>
 
     <div>
-      <a id="direct-dl-btn" href="/app-release.apk" download="AgroMirai-v2.2.2.apk" class="btn-primary">
+      <a id="direct-dl-btn" href="https://github.com/Sowji0118/agro-mirai/releases/latest" target="_blank" rel="noopener" class="btn-primary">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download Agro Mirai APK (v2.2.2)
+        Download Latest AGRO MIRAI APK
       </a>
     </div>
 
     <div class="meta-grid">
-      <span class="meta-pill">Version: <strong>v2.2.2 (Release)</strong></span>
-      <span class="meta-pill">Size: <strong>54.4 MB (54,425,716 bytes)</strong></span>
+      <span class="meta-pill">Source: <strong>GitHub Releases</strong></span>
       <span class="meta-pill">Min OS: <strong>Android 9.0+ (API 28+)</strong></span>
-      <span class="meta-pill">Architecture: <strong>Universal (ARM64 / ARMv7 / x86_64)</strong></span>
+      <span class="meta-pill">Architecture: <strong>ARM64 (arm64-v8a)</strong></span>
     </div>
 
     <div class="checksum-box">
-      <span>SHA-256: <span id="checksum-text">c54e6fa679f0632da6d26fec918d441011c6f9e2d9b6e28997746ee702c8f05b</span></span>
-      <button class="copy-btn" id="copy-btn" onclick="copyChecksum()">Copy</button>
+      <span>Verification: <span id="checksum-text">Checksums (SHA-256) are published alongside each APK asset in GitHub Releases.</span></span>
     </div>
   </div>
 
@@ -339,29 +337,15 @@
 </main>
 
 <footer>
-  <div>&copy; 2026 AGRO MIRAI. Official Production Release v2.2.2. Built for Indian farms.</div>
+  <div>&copy; 2026 AGRO MIRAI. Official Android Release. Built for Indian farms.</div>
 </footer>
 
 <script>
-  // Automatic download trigger
-  function initiateDownload() {
-    var link = document.createElement('a');
-    link.href = '/app-release.apk';
-    link.download = 'AgroMirai-v2.2.2.apk';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    setTimeout(function() {
-      var heading = document.getElementById('status-heading');
-      var sub = document.getElementById('status-sub');
-      if (heading) heading.textContent = 'Download in progress...';
-      if (sub) sub.textContent = 'If the download didn\'t start automatically, tap the button below.';
-    }, 1200);
-  }
-
-  window.addEventListener('load', function() {
-    setTimeout(initiateDownload, 600);
+  document.addEventListener('DOMContentLoaded', function() {
+    var heading = document.getElementById('status-heading');
+    var sub = document.getElementById('status-sub');
+    if (heading) heading.textContent = 'Ready to Download';
+    if (sub) sub.textContent = 'Tap the button below to download the latest signed Android APK from GitHub Releases.';
   });
 
   function copyChecksum() {

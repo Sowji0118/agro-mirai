@@ -8,22 +8,24 @@ class from the color test split of the public Hugging Face copy of PlantVillage
 download link is dead) and scores both models on it. The old model was trained on these images, so its number is a ceiling; the
 question is only how much the new one lost.
 """
+import io
 import json
 import re
 import subprocess
 import sys
+import zipfile
 from collections import defaultdict
 from pathlib import Path
 
 subprocess.run([sys.executable, "-m", "pip", "-q", "install", "huggingface_hub"], check=False)
 
-import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from huggingface_hub import hf_hub_download
-from PIL import Image
-from torchvision import models, transforms
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+import torch.nn as nn  # noqa: E402
+import torch.nn.functional as F  # noqa: E402
+from huggingface_hub import hf_hub_download  # noqa: E402
+from PIL import Image  # noqa: E402
+from torchvision import models, transforms  # noqa: E402
 
 dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 names = json.loads(Path("/content/in/disease_cnn_class_names.json").read_text())
@@ -50,8 +52,6 @@ for line in listing:
     if len(parts) == 4 and norm(parts[2]) in idx:
         by_class[idx[norm(parts[2])]].append(line.strip())
 PER = 40
-import io
-import zipfile
 
 zpath = hf_hub_download(REPO, "data.zip", repo_type="dataset")
 zf = zipfile.ZipFile(zpath)

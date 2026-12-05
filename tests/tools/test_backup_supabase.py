@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
-import backup_supabase
+import backup_supabase  # noqa: E402
 
 
 class _FakeResult:

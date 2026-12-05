@@ -39,8 +39,8 @@ best_t = round(best_t, 2)
 print("fitted temperature (PlantDoc val):", best_t, flush=True)
 
 
-def report(l, y, t):
-    probs = F.softmax(l / t, 1).numpy()
+def report(logits, y, t):
+    probs = F.softmax(logits / t, 1).numpy()
     return metrics(probs, y.numpy())  # noqa: F821
 
 

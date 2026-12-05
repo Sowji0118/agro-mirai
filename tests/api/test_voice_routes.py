@@ -71,7 +71,7 @@ def test_audio_unknown_advisory_404(client):
 
 
 def test_audio_success_returns_ogg_with_caching_headers(app, client, monkeypatch):
-    resp_login = _register_and_login(client)
+    _register_and_login(client)
     field_id = _create_field(client)
     farmer_id = client.get("/v2/farmers/me").get_json()["id"]
     advisory_id = _seed_advisory(app, farmer_id, field_id)

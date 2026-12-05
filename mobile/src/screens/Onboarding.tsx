@@ -16,7 +16,7 @@ import { LANGS, Lang } from '../i18n';
 import { C, S } from '../theme';
 import { Banner, Btn, Chip, Input, Muted, OtpBoxInput, st } from '../ui';
 import { AuthBackdrop } from '../components/AuthBackdrop';
-import { extractOtpCode, getAppSignatures, startSmsRetriever, stopSmsRetriever } from '../../modules/sms-retriever';
+import { extractOtpCode, getAppSignatures, startSmsRetriever, startSmsUserConsent, stopSmsRetriever, stopSmsUserConsent } from '../../modules/sms-retriever';
 
 // ─── Custom phone number keyboard ────────────────────────────────────────────
 // App-themed 10-digit keyboard. Auto-hides once 10 digits are entered.
@@ -44,23 +44,23 @@ function PhoneKey({
 
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => { feedback.tap(); onPress(); }}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       activeOpacity={0.8}
-      style={{ flex: 1, marginHorizontal: 5, marginVertical: 4 }}
+      style={{ flex: 1, marginHorizontal: 4, marginVertical: 3 }}
     >
       <Animated.View
         style={{
           transform: [{ scale: scaleAnim }],
           backgroundColor: confirm ? '#1B4332' : danger ? '#FEE2E2' : '#FFFFFF',
-          borderRadius: 14,
+          borderRadius: 12,
           borderWidth: confirm ? 0 : 1,
           borderColor: danger ? '#FECACA' : '#E5E7EB',
           alignItems: 'center',
           justifyContent: 'center',
-          paddingVertical: 10,
-          minHeight: 52,
+          paddingVertical: 6,
+          minHeight: 42,
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 1 },
           shadowOpacity: 0.04,
@@ -68,8 +68,11 @@ function PhoneKey({
           elevation: 1,
         }}
       >
-        <Text style={{ fontSize: 22, fontWeight: '700', color: confirm ? '#FFFFFF' : danger ? '#DC2626' : '#111827' }}>{label}</Text>
-        {sub ? <Text style={{ fontSize: 9, fontWeight: '600', color: '#6B7280', letterSpacing: 0.8, marginTop: 1 }}>{sub}</Text> : null}
+        <Text style={{ fontSize: 18, fontWeight: '700', color: confirm ? '#FFFFFF' : danger ? '#DC2626' : '#111827' }}>{label}</Text>
+        {/* Always render this line (blank for "1"/⌫, which have no letters) so
+            every key is the same height -- "1" used to look visually smaller
+            than its neighbours because only it skipped the sub-label line. */}
+        <Text style={{ fontSize: 7, fontWeight: '600', color: '#6B7280', letterSpacing: 0.6, marginTop: 0, minHeight: 9 }}>{sub || ' '}</Text>
       </Animated.View>
     </TouchableOpacity>
   );
@@ -103,17 +106,23 @@ const KEYPAD_LETTERS: Record<string, string> = {
   '0': '+',
 };
 
-function PhoneKeyboard({
+/** App-themed numeric keypad, shared by phone entry (maxLength=10, shows
+ *  the ABC/+ letter hints) and OTP entry (maxLength=6, plain digits) --
+ *  neither screen needs a confirm key: the caller hides this keypad and
+ *  shows its own Send/Verify button once `value` reaches `maxLength`. */
+function NumericKeyboard({
   value,
   onChange,
-  onSubmit,
+  maxLength,
+  showLetters = false,
 }: {
   value: string;
   onChange: (v: string) => void;
-  onSubmit?: () => void;
+  maxLength: number;
+  showLetters?: boolean;
 }) {
   const tap = (digit: string) => {
-    if (value.length >= 10) return;
+    if (value.length >= maxLength) return;
     onChange(value + digit);
   };
   const del = () => onChange(value.slice(0, -1));
@@ -131,20 +140,20 @@ function PhoneKeyboard({
         borderTopWidth: 1,
         borderColor: '#E5E7EB',
         paddingHorizontal: 16,
-        paddingTop: 10,
-        paddingBottom: Platform.OS === 'ios' ? 24 : 12,
+        paddingTop: 6,
+        paddingBottom: Platform.OS === 'ios' ? 18 : 8,
       }}
     >
       {rows.map((row) => (
         <View key={row.join('')} style={{ flexDirection: 'row' }}>
           {row.map((d) => (
-            <PhoneKey key={d} label={d} sub={KEYPAD_LETTERS[d]} onPress={() => tap(d)} />
+            <PhoneKey key={d} label={d} sub={showLetters ? KEYPAD_LETTERS[d] : undefined} onPress={() => tap(d)} />
           ))}
         </View>
       ))}
       <View style={{ flexDirection: 'row' }}>
-        <PhoneKey label="✓" onPress={() => onSubmit?.()} confirm />
-        <PhoneKey label="0" sub={KEYPAD_LETTERS['0']} onPress={() => tap('0')} />
+        <View style={{ flex: 1, marginHorizontal: 5 }} />
+        <PhoneKey label="0" sub={showLetters ? KEYPAD_LETTERS['0'] : undefined} onPress={() => tap('0')} />
         <PhoneKey label="⌫" onPress={del} />
       </View>
     </View>
@@ -489,20 +498,50 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
   }, [step]);
 
   const requestWithName = async (theName: string) => {
+    if (busy) return; // guards against a double-tap firing two OTP requests
     setBusy(true);
-    // Start SMS Retriever BEFORE the network call so the BroadcastReceiver is
-    // already registered by the time the SMS arrives (avoids a race where a
-    // fast gateway delivers the OTP before the receiver is up).
+    // Start both SMS Retriever (fully silent, but depends on an exact app-hash
+    // match in the message) AND SMS User Consent (needs one tap on a system
+    // dialog, but no hash match at all) in parallel -- the same belt-and-
+    // suspenders approach most Indian banking apps use, since Retriever alone
+    // has proven unreliable here even after the message-format bugs were
+    // fixed. Whichever resolves first fills the code; manual entry still
+    // always works regardless.
     smsRetrieverCancelRef.current?.();
     let retrieverCancelled = false;
-    smsRetrieverCancelRef.current = () => { retrieverCancelled = true; stopSmsRetriever(); };
+    smsRetrieverCancelRef.current = () => {
+      retrieverCancelled = true;
+      stopSmsRetriever();
+      stopSmsUserConsent();
+    };
     startSmsRetriever().then((body) => {
+      if (retrieverCancelled || !body) return;
+      const code = extractOtpCode(body);
+      if (code) setOtp(code);
+    });
+    startSmsUserConsent().then((body) => {
       if (retrieverCancelled || !body) return;
       const code = extractOtpCode(body);
       if (code) setOtp(code);
     });
     try {
       const r = await requestOtp(normalizePhone(phone), theName, lang);
+      // OTP verification is off by default server-side: request-otp alone
+      // already logged the farmer in (session_token present), so there's
+      // no code to wait for and no OTP screen to show. Falls back to the
+      // normal two-step flow below if the backend ever has
+      // OTP_VERIFICATION_REQUIRED turned back on.
+      if (r.session_token) {
+        smsRetrieverCancelRef.current?.();
+        feedback.success();
+        try {
+          await onLoggedIn(r as Farmer, r.is_new_farmer, r.session_token);
+        } catch (e) {
+          logError('Onboarding.onLoggedIn', e);
+          setErr(t('serverBusy'));
+        }
+        return;
+      }
       setIsNew(r.is_new_farmer);
       setStep('otp');
       setOtp('');
@@ -737,7 +776,9 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
             <Text style={{ fontSize: 22, fontWeight: '700', color: C.text, marginTop: 2 }}>{`+91 ${phone}`}</Text>
             <Text style={label}>{t('otpLabel')}</Text>
             <OtpBoxInput value={otp} onChangeText={setOtp} autoFocus />
-            <BigBtn label={t('verify')} onPress={verify} busy={busy} disabled={otp.length < 6} />
+            {otp.length >= 6 ? (
+              <BigBtn label={t('verify')} onPress={verify} busy={busy} disabled={otp.length < 6} />
+            ) : null}
             {/* resend sits right under the code box so the keyboard never hides it */}
             <TouchableOpacity
               onPress={() => requestWithName(isNew ? name.trim() : '')}
@@ -758,8 +799,11 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
           <Text style={{ color: C.accent, fontWeight: '700', textDecorationLine: 'underline' }} onPress={() => setLegal('privacy')}>{t('privacyLabel')}</Text>
         </Text>
       </ScrollView>
-      {step === 'phone' ? (
-        <PhoneKeyboard value={phone} onChange={(v) => setPhone(v)} onSubmit={submitPhone} />
+      {step === 'phone' && phone.length < 10 ? (
+        <NumericKeyboard value={phone} onChange={setPhone} maxLength={10} showLetters />
+      ) : null}
+      {step === 'otp' && !busy && otp.length < 6 ? (
+        <NumericKeyboard value={otp} onChange={setOtp} maxLength={6} />
       ) : null}
       <LegalModal kind={legal} onClose={() => setLegal(null)} lang={lang} />
     </KeyboardAvoidingView>

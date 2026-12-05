@@ -19,9 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from agro_mirai.feedback.aggregator import FeedbackAggregator
-from agro_mirai.persistence.models import Advisory, FeedbackEntry, Farmer, Field_
-from agro_mirai.persistence.sqlite_store import SQLiteDataStore
+from agro_mirai.feedback.aggregator import FeedbackAggregator  # noqa: E402
+from agro_mirai.persistence.models import Advisory, FeedbackEntry, Farmer, Field_  # noqa: E402
+from agro_mirai.persistence.sqlite_store import SQLiteDataStore  # noqa: E402
 
 
 def _load_seed() -> dict:

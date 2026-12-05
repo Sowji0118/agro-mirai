@@ -49,7 +49,7 @@ def _row(day: date, field_id: str | None, *, forecast: bool, source: str, **vals
 
 def nasa_power_history(lat: float, lon: float, field_id: str | None, days: int = 30, timeout_s: float = 12.0) -> list[dict[str, Any]]:
     """Observed daily weather for the last ~``days`` days (newest ~3 days missing)."""
-    end = date.today()
+    end = datetime.now(timezone.utc).date()
     start = end - timedelta(days=days)
     try:
         resp = requests.get(
@@ -67,19 +67,23 @@ def nasa_power_history(lat: float, lon: float, field_id: str | None, days: int =
         for key, tmean in p["T2M"].items():
             if tmean == _POWER_MISSING:
                 continue
-            g = lambda name: (None if p[name].get(key, _POWER_MISSING) == _POWER_MISSING else p[name][key])  # noqa: E731
-            ws2 = g("WS2M")
+
+            def _val(name: str, day_key: str = key) -> float | None:
+                v = p[name].get(day_key, _POWER_MISSING)
+                return None if v == _POWER_MISSING else v
+
+            ws2 = _val("WS2M")
             # downstream treats wind as the 10 m daily max; invert the 2 m mean conversion
             wind = None if ws2 is None else ws2 / (0.6 * 0.748)
-            d = datetime.strptime(key, "%Y%m%d").date()
+            d = datetime.strptime(key, "%Y%m%d").replace(tzinfo=timezone.utc).date()
             rows.append(_row(
                 d, field_id, forecast=False, source="nasa_power",
-                temp_c=tmean, temp_min_c=g("T2M_MIN"), temp_max_c=g("T2M_MAX"),
-                humidity_pct=g("RH2M"), rainfall_mm=g("PRECTOTCORR"), wind_mps=wind,
+                temp_c=tmean, temp_min_c=_val("T2M_MIN"), temp_max_c=_val("T2M_MAX"),
+                humidity_pct=_val("RH2M"), rainfall_mm=_val("PRECTOTCORR"), wind_mps=wind,
             ))
         rows.sort(key=lambda r: r["observed_at"])
         return rows
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("NASA POWER history failed: %s: %s", type(exc).__name__, exc)
         return []
 
@@ -93,7 +97,7 @@ def metno_forecast(lat: float, lon: float, field_id: str | None, timeout_s: floa
         )
         resp.raise_for_status()
         series = resp.json()["properties"]["timeseries"]
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("MET Norway forecast failed: %s: %s", type(exc).__name__, exc)
         return []
 
@@ -148,6 +152,6 @@ def nasa_power_annual_rain(lat: float, lon: float, timeout_s: float = 20.0) -> f
         resp.raise_for_status()
         vals = [v for v in resp.json()["properties"]["parameter"]["PRECTOTCORR"].values() if v != _POWER_MISSING]
         return sum(vals) * 365.0 / len(vals) if len(vals) >= 300 else None
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("NASA POWER annual rain failed: %s: %s", type(exc).__name__, exc)
         return None

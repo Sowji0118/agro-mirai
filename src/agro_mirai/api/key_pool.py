@@ -51,3 +51,18 @@ class KeyPool:
 
     def key_count(self) -> int:
         return len(self._keys)
+
+    def candidate_keys(self) -> list[str]:
+        """All currently usable keys in round-robin order without duplicates."""
+        if not self._keys:
+            return []
+        now = time.monotonic()
+        ordered: list[str] = []
+        n = len(self._keys)
+        start = self._next_index
+        for offset in range(n):
+            key = self._keys[(start + offset) % n]
+            if self._cooldown_until.get(key, 0.0) <= now and key not in ordered:
+                ordered.append(key)
+        self._next_index += 1
+        return ordered

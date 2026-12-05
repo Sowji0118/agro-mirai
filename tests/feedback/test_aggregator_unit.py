@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-import pytest
 
 from agro_mirai.feedback.aggregator import FeedbackAggregator
 from agro_mirai.persistence.models import Advisory, FeedbackEntry

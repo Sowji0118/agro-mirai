@@ -18,6 +18,8 @@ from agro_mirai.persistence.models import (
     Advisory,
     AuditLogEntry,
     BugReport,
+    ChatMessage,
+    ChatSession,
     Conversation,
     CropRecommendation,
     DiseaseRiskAlert,
@@ -26,6 +28,7 @@ from agro_mirai.persistence.models import (
     Field_,
     IrrigationAdvice,
     NDVIReading,
+    PushToken,
     SoilSample,
     WeatherReading,
 )
@@ -41,6 +44,10 @@ BUG_REPORTS_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "009_bug_reports.s
 ADMIN_WRITE_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "010_admin_write_actions.sql"
 CONVERSATIONS_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "011_conversations.sql"
 CASCADE_SOURCE_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "012_cascade_source.sql"
+DISEASE_ALERT_PHOTO_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "013_disease_alert_photo.sql"
+CHAT_SESSIONS_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "014_chat_sessions.sql"
+PUSH_TOKENS_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "015_push_tokens.sql"
+QUOTA_ALERTS_MIGRATION_PATH = ROOT / "migrations" / "sqlite" / "016_quota_alerts.sql"
 
 
 # --------------------------------------------------------------------------
@@ -103,12 +110,74 @@ class SQLiteDataStore:
         self._apply_admin_write_migration()
         self._apply_conversations_migration()
         self._apply_cascade_source_migration()
+        self._apply_disease_alert_photo_migration()
+        self._apply_chat_sessions_migration()
+        self._apply_push_tokens_migration()
+        self._apply_quota_alerts_migration()
+
+    def _apply_quota_alerts_migration(self) -> None:
+        """Module 60: quota-alert-email dedup -- brand new table, same
+        pattern as _apply_push_tokens_migration. See
+        migrations/sqlite/016_quota_alerts.sql."""
+        sql = QUOTA_ALERTS_MIGRATION_PATH.read_text(encoding="utf-8")
+        conn = self._conn
+        conn.executescript(sql)
+        conn.commit()
+
+    def has_quota_alert_sent_today(self, pool: str, alert_date: str) -> bool:
+        row = self._conn.execute(
+            "SELECT 1 FROM quota_alerts_sent WHERE pool = ? AND alert_date = ?", (pool, alert_date)
+        ).fetchone()
+        return row is not None
+
+    def mark_quota_alert_sent(self, pool: str, alert_date: str, sent_at) -> None:
+        self._conn.execute(
+            "INSERT OR IGNORE INTO quota_alerts_sent (pool, alert_date, sent_at) VALUES (?, ?, ?)",
+            (pool, alert_date, _dt_to_text(sent_at)),
+        )
+        self._conn.commit()
+
+    def _apply_push_tokens_migration(self) -> None:
+        """Module 59: Android push notifications -- brand new table, same
+        CREATE-TABLE-IF-NOT-EXISTS pattern as _apply_chat_sessions_migration.
+        See migrations/sqlite/015_push_tokens.sql."""
+        sql = PUSH_TOKENS_MIGRATION_PATH.read_text(encoding="utf-8")
+        conn = self._conn
+        conn.executescript(sql)
+        conn.commit()
+
+    def _apply_chat_sessions_migration(self) -> None:
+        """Module 58: floating chatbot persisted sessions/messages, brand
+        new tables -- CREATE TABLE/INDEX IF NOT EXISTS, same pattern as
+        _apply_bug_reports_migration -- see
+        migrations/sqlite/014_chat_sessions.sql."""
+        sql = CHAT_SESSIONS_MIGRATION_PATH.read_text(encoding="utf-8")
+        conn = self._conn
+        conn.executescript(sql)
+        conn.commit()
 
     def _apply_cascade_source_migration(self) -> None:
         """AI cascade restructure: same ADD-COLUMN-tolerating pattern as
         _apply_auth_migration -- see
         migrations/sqlite/012_cascade_source.sql's header."""
         sql = CASCADE_SOURCE_MIGRATION_PATH.read_text(encoding="utf-8")
+        conn = self._conn
+        for statement in sql.split(";"):
+            statement = statement.strip()
+            if not statement:
+                continue
+            try:
+                conn.execute(statement)
+            except sqlite3.OperationalError as e:
+                if "duplicate column name" not in str(e):
+                    raise
+        conn.commit()
+
+    def _apply_disease_alert_photo_migration(self) -> None:
+        """Scan photo persistence (2026-10-30): same ADD-COLUMN-tolerating
+        pattern as _apply_auth_migration -- see
+        migrations/sqlite/013_disease_alert_photo.sql's header."""
+        sql = DISEASE_ALERT_PHOTO_MIGRATION_PATH.read_text(encoding="utf-8")
         conn = self._conn
         for statement in sql.split(";"):
             statement = statement.strip()
@@ -311,6 +380,32 @@ class SQLiteDataStore:
             "SELECT * FROM fields ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
         return [self._row_to_field(r) for r in rows]
+
+    def list_all_disease_risk_alerts(self, limit: int = 500) -> list[DiseaseRiskAlert]:
+        """Module 19/60: admin-only, unscoped across every field -- one
+        query instead of the N-queries-per-field pattern _per_field() in
+        routes/admin.py used to use (a single flaky one of which used to
+        500 the entire admin dashboard; see that fix's commit)."""
+        rows = self._conn.execute(
+            "SELECT * FROM disease_risk_alerts ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [self._row_to_disease(r) for r in rows]
+
+    def list_all_advisories(self, limit: int = 500) -> list[Advisory]:
+        """Module 19/60: admin-only, unscoped across every field. See
+        list_all_disease_risk_alerts's docstring."""
+        rows = self._conn.execute(
+            "SELECT * FROM advisories ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [self._row_to_advisory(r) for r in rows]
+
+    def count_disease_risk_alerts_by_source(self, sources: list[str]) -> int:
+        placeholders = ",".join("?" for _ in sources)
+        row = self._conn.execute(
+            f"SELECT COUNT(*) AS n FROM disease_risk_alerts WHERE source IN ({placeholders})",
+            tuple(sources),
+        ).fetchone()
+        return row["n"] if row else 0
 
     def list_all_feedback_with_advisories(self, limit: int = 2000):
         """Module 19: admin-only. Returns (FeedbackEntry, Advisory) pairs
@@ -845,8 +940,8 @@ class SQLiteDataStore:
             self._conn.execute(
                 """
                 INSERT INTO disease_risk_alerts (id, field_id, created_at, disease, risk_level,
-                    confidence, window_start_at, window_end_at, recommended_action, source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    confidence, window_start_at, window_end_at, recommended_action, source, photo_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     alert.id,
@@ -859,6 +954,7 @@ class SQLiteDataStore:
                     _dt_to_text(alert.window_end_at) if alert.window_end_at else None,
                     alert.recommended_action,
                     alert.source,
+                    alert.photo_url,
                 ),
             )
             self._conn.commit()
@@ -910,6 +1006,7 @@ class SQLiteDataStore:
             window_end_at=_text_to_dt(row["window_end_at"]) if row["window_end_at"] else None,
             recommended_action=row["recommended_action"],
             source=row["source"] if "source" in row.keys() else None,
+            photo_url=row["photo_url"] if "photo_url" in row.keys() else None,
         )
 
     # --- Advisory ---
@@ -1234,6 +1331,120 @@ class SQLiteDataStore:
         )
         self._conn.commit()
         return cursor.rowcount > 0
+
+    # --- Chat sessions (Module 58, floating chatbot) ---
+    def save_push_token(self, farmer_id: str, token: PushToken) -> PushToken:
+        now = _dt_to_text(token.updated_at)
+        self._conn.execute(
+            """
+            INSERT INTO push_tokens (id, farmer_id, token, platform, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(token) DO UPDATE SET farmer_id = excluded.farmer_id, updated_at = excluded.updated_at
+            """,
+            (token.id, farmer_id, token.token, token.platform, _dt_to_text(token.created_at), now),
+        )
+        self._conn.commit()
+        return token
+
+    def list_push_tokens(self, farmer_id: str) -> list[PushToken]:
+        rows = self._conn.execute(
+            "SELECT * FROM push_tokens WHERE farmer_id = ?", (farmer_id,)
+        ).fetchall()
+        return [
+            PushToken(
+                id=r["id"], farmer_id=r["farmer_id"], token=r["token"], platform=r["platform"],
+                created_at=_text_to_dt(r["created_at"]), updated_at=_text_to_dt(r["updated_at"]),
+            )
+            for r in rows
+        ]
+
+    def delete_push_token(self, farmer_id: str, token: str) -> None:
+        # Scoped by farmer_id -- without this, any signed-in farmer could
+        # unregister any OTHER farmer's device just by supplying its token
+        # string (no ownership check at all otherwise).
+        self._conn.execute(
+            "DELETE FROM push_tokens WHERE token = ? AND farmer_id = ?", (token, farmer_id)
+        )
+        self._conn.commit()
+
+    def list_farmer_ids_with_push_tokens(self) -> list[str]:
+        rows = self._conn.execute("SELECT DISTINCT farmer_id FROM push_tokens").fetchall()
+        return [r["farmer_id"] for r in rows]
+
+    def save_chat_session(self, farmer_id: str, session: ChatSession) -> ChatSession:
+        self._conn.execute(
+            """
+            INSERT INTO chat_sessions (id, farmer_id, title, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at
+            """,
+            (session.id, farmer_id, session.title, _dt_to_text(session.created_at), _dt_to_text(session.updated_at)),
+        )
+        self._conn.commit()
+        return session
+
+    def list_chat_sessions(self, farmer_id: str, limit: int = 50) -> list[ChatSession]:
+        rows = self._conn.execute(
+            "SELECT * FROM chat_sessions WHERE farmer_id = ? ORDER BY updated_at DESC LIMIT ?",
+            (farmer_id, limit),
+        ).fetchall()
+        return [
+            ChatSession(
+                id=r["id"], farmer_id=r["farmer_id"], title=r["title"],
+                created_at=_text_to_dt(r["created_at"]), updated_at=_text_to_dt(r["updated_at"]),
+            )
+            for r in rows
+        ]
+
+    def get_chat_session(self, farmer_id: str, session_id: str) -> ChatSession | None:
+        row = self._conn.execute(
+            "SELECT * FROM chat_sessions WHERE id = ? AND farmer_id = ?",
+            (session_id, farmer_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return ChatSession(
+            id=row["id"], farmer_id=row["farmer_id"], title=row["title"],
+            created_at=_text_to_dt(row["created_at"]), updated_at=_text_to_dt(row["updated_at"]),
+        )
+
+    def save_chat_message(self, farmer_id: str, message: ChatMessage) -> ChatMessage:
+        self._conn.execute(
+            """
+            INSERT INTO chat_messages
+                (id, session_id, farmer_id, role, content, chart_json, cards_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                message.id, message.session_id, farmer_id, message.role, message.content,
+                json.dumps(message.chart) if message.chart is not None else None,
+                json.dumps(message.cards) if message.cards else None,
+                _dt_to_text(message.created_at),
+            ),
+        )
+        self._conn.commit()
+        return message
+
+    def list_chat_messages(
+        self, farmer_id: str, session_id: str, limit: int = 200
+    ) -> list[ChatMessage]:
+        rows = self._conn.execute(
+            """
+            SELECT * FROM chat_messages WHERE farmer_id = ? AND session_id = ?
+            ORDER BY created_at ASC LIMIT ?
+            """,
+            (farmer_id, session_id, limit),
+        ).fetchall()
+        return [
+            ChatMessage(
+                id=r["id"], session_id=r["session_id"], farmer_id=r["farmer_id"],
+                role=r["role"], content=r["content"],
+                chart=json.loads(r["chart_json"]) if r["chart_json"] else None,
+                cards=json.loads(r["cards_json"]) if r["cards_json"] else [],
+                created_at=_text_to_dt(r["created_at"]),
+            )
+            for r in rows
+        ]
 
     # --- Health ---
     def ping(self) -> bool:

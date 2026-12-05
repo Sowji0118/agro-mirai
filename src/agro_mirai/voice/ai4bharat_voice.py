@@ -35,8 +35,8 @@ import io
 from pathlib import Path
 
 from agro_mirai.voice.interface import (
-    UnsupportedLanguageError,
     V1_LANGUAGES,
+    UnsupportedLanguageError,
     VoiceUnavailableError,
 )
 
@@ -160,10 +160,10 @@ class AI4BharatVoiceService:
                 if source_lang == "en"
                 else "ai4bharat/indictrans2-indic-en-dist-200M"
             )
-            # Local snapshot dir (a dev machine that already ran the
-            # `hf download ... --local-dir models/voice/<name>` from
-            # docs/TOOLING.md) wins if present; otherwise fall through to
-            # the HF repo id, same lazy-download-into-HF_HOME pattern as
+            # Local snapshot dir (a dev machine that already ran
+            # `hf download ... --local-dir models/voice/<name>`) wins
+            # if present; otherwise fall through to the HF repo id,
+            # same lazy-download-into-HF_HOME pattern as
             # IndicConformer/Whisper below -- both repos are HF-gated, so
             # this needs HF_TOKEN set (an account with access granted).
             repo_dir = self._model_dir / repo_id.split("/")[1]
@@ -254,7 +254,10 @@ class AI4BharatVoiceService:
 
         if self._whisper_lid_model is None:
             try:
-                from transformers import WhisperForConditionalGeneration, WhisperProcessor
+                from transformers import (
+                    WhisperForConditionalGeneration,
+                    WhisperProcessor,
+                )
 
                 self._whisper_lid_processor = WhisperProcessor.from_pretrained("openai/whisper-tiny")
                 self._whisper_lid_model = WhisperForConditionalGeneration.from_pretrained(
@@ -303,11 +306,14 @@ class AI4BharatVoiceService:
 
         import wave
 
+        voice = self._piper_voices[lang]
         buf = io.BytesIO()
         with wave.open(buf, "wb") as wav_file:
-            # piper-tts==1.2.0's method is `synthesize`, not `synthesize_wav`
-            # -- it sets channels/rate/width on wav_file itself.
-            self._piper_voices[lang].synthesize(text, wav_file)
+            # piper-tts >= 1.3 moved wave writing to synthesize_wav(); 1.2.0 uses synthesize(text, wav_file).
+            if hasattr(voice, "synthesize_wav"):
+                voice.synthesize_wav(text, wav_file)
+            else:
+                voice.synthesize(text, wav_file)
         return buf.getvalue()
 
     def _synthesize_vits(self, text: str, lang: str) -> bytes:

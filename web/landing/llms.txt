@@ -5,47 +5,44 @@
 > field's real soil, weather, and satellite data, and delivers them back to
 > the farmer by voice in English, Kannada, Telugu, or Hindi.
 
-AGRO MIRAI is a BITM Department of AIML (VTU Semester 7) capstone project.
-It is not a generic AI demo — every figure on the site comes from a
-committed, held-out model evaluation, and known limitations are disclosed
-rather than hidden.
+AGRO MIRAI combines deterministic agronomic rules with field telemetry and
+machine learning to provide clear, localized advisories for farmers without
+requiring manual soil-sensor hardware.
 
 ## What it does
 
-- **Crop recommendation** — a RandomForest classifier trained on soil N/P/K,
-  pH, and 14/30-day weather aggregates, ranking 22 crop types for a field,
-  with a regional-suitability check (Bellary/Karnataka) that flags
-  agronomically unusual picks instead of silently trusting the model.
-- **Irrigation advisory** — a physically grounded water balance: reference
-  evapotranspiration (Hargreaves-Samani, FAO-56) times a crop coefficient by
-  growth stage, minus recent rainfall, giving a recommended irrigation depth
-  in millimetres. A separately trained classifier sets urgency.
-- **Disease risk detection** — a MobileNetV2 CNN trained on the PlantVillage
-  dataset reads an uploaded leaf photo when available; otherwise a
-  transparent, weighted rule-based score over humidity, rainfall,
-  temperature, and NDVI trend fills in. A failed CNN call always falls back
-  to the rule-based score, never a hard failure.
+- **Crop recommendation** — EcoCrop suitability scoring over SoilGrids soil
+  N/P/K/pH/organic carbon and Open-Meteo/NASA POWER weather aggregates, ranking
+  22 crop types with a regional-suitability check (Bellary/Karnataka) that flags
+  agronomically unusual picks.
+- **Irrigation advisory** — physically grounded FAO-56 water balance: reference
+  evapotranspiration (Hargreaves-Samani `ET0`) times a growth-stage crop
+  coefficient (`Kc`), minus effective rainfall, giving recommended irrigation
+  depth in millimetres and deficit-driven urgency.
+- **Disease risk detection** — MobileNetV2 CNN (PlantVillage + PlantDoc
+  fine-tuned, 38 classes) analyzes uploaded leaf photos (with configured vision
+  fallbacks), while a weighted rule-based score over humidity, rainfall,
+  temperature, and NDVI trend handles fields without photos or failed CNN calls.
 - **Voice in four Indian languages** — advisories translate and speak back in
-  English, Kannada, Telugu, and Hindi, with name+phone+OTP login (no
+  English, Kannada, Telugu, and Hindi, with name + phone + OTP login (no
   passwords).
 
 ## Measured results
 
-- Crop recommendation accuracy: 99.55% (RandomForest, held-out split,
-  macro-F1 0.9955).
 - Disease CNN validation accuracy: 99.24% (MobileNetV2 on PlantVillage,
-  38 classes) — evaluated against lab-condition photos, not field
-  conditions; documented, not hidden.
-- Irrigation urgency classifier accuracy: 72.4% (3-class RandomForest,
-  macro-F1 0.58).
+  38 classes) — evaluated against lab-condition photos, complemented by
+  PlantDoc fine-tuning and documented openly alongside field weather fallbacks.
+- Rule-based crop suitability (EcoCrop) and FAO-56 water-balance irrigation
+  planning require no black-box confidence inflation and expose inputs directly.
 
 ## Key pages
 
-- [Landing page](https://agromirai.vercel.app/): product overview, model
+- [Landing page](https://agro-mirai.vercel.app/): product overview, model
   results, and how the pipeline works end to end.
+- [Android APK downloads](https://github.com/Sowji0118/agro-mirai/releases/latest):
+  latest signed Android build and release checksums.
 
 ## Source
 
-The full source, including the trained-model code, feature-engineering
-pipeline, and demonstration Colab notebooks, lives in the project's
-repository (private during the capstone review period).
+The full source code, API backend, admin dashboard, and mobile application live
+at https://github.com/Sowji0118/agro-mirai.

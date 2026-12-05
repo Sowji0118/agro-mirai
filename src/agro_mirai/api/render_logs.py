@@ -23,7 +23,7 @@ _OTP_LINE = re.compile(r"otp_issued phone=(?P<phone>\S+) otp=(?P<otp>\d+) ts=(?P
 
 def _get_render_credentials() -> tuple[str, str, str]:
     api_key = os.environ.get("RENDER_API_KEY", "").strip()
-    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip() or "srv-dadapin10e5c73e3qhf0"
+    service_id = os.environ.get("RENDER_SERVICE_ID", "").strip()
     owner_id = os.environ.get("RENDER_OWNER_ID", "").strip()
 
     if not api_key or not owner_id:
@@ -80,6 +80,50 @@ def find_latest_otp(phone: str, lookback_limit: int = 300) -> dict | None:
         if m and m.group("phone") == phone:
             return {"phone": phone, "otp": m.group("otp"), "issued_at": m.group("ts")}
     return None
+
+
+def fetch_recent_logs(limit: int = 200, start_time: str | None = None) -> dict:
+    """Recent raw log lines for the admin dashboard's Live Logs tab.
+
+    Returns ``{"ok": bool, "logs": [...], "error": str | None}``. Each log
+    entry keeps Render's own shape (``timestamp``, ``message``). ``start_time``
+    (ISO 8601) fetches only logs at or after that point, so the frontend can
+    poll incrementally instead of re-fetching the full window every time.
+    """
+    api_key, service_id, owner_id = _get_render_credentials()
+    if not api_key or not service_id or not owner_id:
+        return {"ok": False, "logs": [], "error": "Render API not configured (RENDER_API_KEY/RENDER_SERVICE_ID/RENDER_OWNER_ID missing)"}
+
+    query = [
+        ("resource", service_id),
+        ("ownerId", owner_id),
+        ("limit", str(limit)),
+        ("direction", "backward" if not start_time else "forward"),
+    ]
+    if start_time:
+        query.append(("startTime", start_time))
+    params = urlencode(query)
+
+    try:
+        resp = requests.get(
+            f"{_LOGS_URL}?{params}",
+            headers={"Authorization": f"Bearer {api_key}"},
+            timeout=_TIMEOUT_S,
+        )
+    except requests.RequestException as exc:
+        return {"ok": False, "logs": [], "error": f"Render request failed: {exc}"}
+
+    if resp.status_code != 200:
+        return {"ok": False, "logs": [], "error": f"Render API returned {resp.status_code}"}
+
+    try:
+        logs = resp.json().get("logs", [])
+    except ValueError:
+        return {"ok": False, "logs": [], "error": "Render API returned invalid JSON"}
+
+    if not start_time:
+        logs = list(reversed(logs))
+    return {"ok": True, "logs": logs, "error": None}
 
 
 def seconds_old(issued_at_iso: str) -> int | None:

@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "tools") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools"))
 
-from agro_mirai.api.app import create_app
-from agro_mirai.persistence.models import (
+from agro_mirai.api.app import create_app  # noqa: E402
+from agro_mirai.persistence.models import (  # noqa: E402
     Advisory,
     CropRecommendation,
     DiseaseRiskAlert,
@@ -20,7 +20,7 @@ from agro_mirai.persistence.models import (
     Field_,
     IrrigationAdvice,
 )
-from agro_mirai.processing.feature_builder import FeatureVector
+from agro_mirai.processing.feature_builder import FeatureVector  # noqa: E402
 
 API_KEY = "test-secret-key"
 FARMER_ID = "11111111-1111-4111-8111-111111111111"
@@ -143,9 +143,6 @@ def client(app):
 
 def _auth_headers():
     return {"Authorization": f"Bearer {API_KEY}"}
-
-
-import pytest  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

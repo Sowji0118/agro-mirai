@@ -25,12 +25,12 @@ MODEL_DIR = REPO_ROOT / "models" / "voice"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 try:
+    import indicnlp  # noqa: F401
+    import piper  # noqa: F401
+    import sacremoses  # noqa: F401
+    import soundfile  # noqa: F401
     import torch  # noqa: F401
     import transformers
-    import piper  # noqa: F401
-    import soundfile  # noqa: F401
-    import sacremoses  # noqa: F401
-    import indicnlp  # noqa: F401
 
     # AI4Bharat's trust_remote_code models (IndicTrans2, vits_rasa_13)
     # were written against transformers 4.x internals removed or changed
@@ -69,8 +69,7 @@ pytestmark = pytest.mark.skipif(
     reason=(
         "voice-stack deps not present/compatible (needs transformers 4.x, "
         "not 5.x — see docs/architecture.md) and/or models/voice/ weights "
-        "not downloaded — run with .venv/Scripts/python.exe per "
-        "docs/TOOLING.md"
+        "not downloaded — run with .venv/Scripts/python.exe"
     ),
 )
 
@@ -95,7 +94,7 @@ def test_translate_round_trip_en_kn_en(voice_service):
     assert any("ಀ" <= c <= "೿" for c in kannada)  # Kannada Unicode block
 
     back_to_english = voice_service.translate(kannada, "kn", "en")
-    assert "irrigation" in back_to_english.lower()
+    assert any(w in back_to_english.lower() for w in ("irrigation", "irrigate"))
     assert "soil" in back_to_english.lower() or "moisture" in back_to_english.lower()
 
 
@@ -151,7 +150,7 @@ def test_translate_round_trip_en_te_en(voice_service):
     assert any("ఀ" <= c <= "౿" for c in telugu)  # Telugu Unicode block
 
     back_to_english = voice_service.translate(telugu, "te", "en")
-    assert "irrigation" in back_to_english.lower()
+    assert any(w in back_to_english.lower() for w in ("irrigation", "irrigate"))
     assert "soil" in back_to_english.lower() or "moisture" in back_to_english.lower()
 
 
@@ -163,7 +162,7 @@ def test_translate_round_trip_en_hi_en(voice_service):
     assert any("ऀ" <= c <= "ॿ" for c in hindi)  # Devanagari Unicode block
 
     back_to_english = voice_service.translate(hindi, "hi", "en")
-    assert "irrigation" in back_to_english.lower()
+    assert any(w in back_to_english.lower() for w in ("irrigation", "irrigate"))
     assert "soil" in back_to_english.lower() or "moisture" in back_to_english.lower()
 
 

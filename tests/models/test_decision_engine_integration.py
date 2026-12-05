@@ -34,7 +34,7 @@ from agro_mirai.persistence.models import (  # noqa: E402
     SoilSample,
     WeatherReading,
 )
-from agro_mirai.processing.feature_builder import FeatureBuilder, FeatureVector  # noqa: E402
+from agro_mirai.processing.feature_builder import FeatureBuilder  # noqa: E402
 
 FIXTURES_DIR = ROOT / "specs" / "domains" / "fixtures"
 

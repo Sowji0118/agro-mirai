@@ -18,8 +18,20 @@ interface AnimatedSplashScreenProps {
 
 export function AnimatedSplashScreen({ onFinish, serverWaking = false }: AnimatedSplashScreenProps) {
   const fadeAnim = useRef(new Animated.Value(1)).current;
+  // Separate from fadeAnim (which only drives opacity, useNativeDriver: true):
+  // backgroundColor interpolation can't run on the native driver, so it needs
+  // its own Animated.Value. Crossfades the splash's own cream background to
+  // the real app's white (theme.ts C.bg) *before* the view becomes invisible,
+  // so whatever's revealed underneath on teardown is already color-matched
+  // instead of an abrupt cream-to-white cut.
+  const bgAnim = useRef(new Animated.Value(0)).current;
   const finishedRef = useRef(false);
   const [videoLoaded, setVideoLoaded] = useState(false);
+
+  const animatedBackgroundColor = bgAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['#F1EEE1', '#FFFFFF'],
+  });
 
   // Android's expo-video VideoView is backed by a Surface/TextureView;
   // tearing it down on unmount can show one real black frame if the next
@@ -31,9 +43,20 @@ export function AnimatedSplashScreen({ onFinish, serverWaking = false }: Animate
     if (finishedRef.current) return;
     finishedRef.current = true;
 
+    // Background crossfade runs first and slightly longer than the opacity
+    // fade, so the cream-to-white color shift is a soft blend the eye can
+    // follow rather than the hard color jump a same-timing fade produces --
+    // only this closing transition changed, the 2250ms video cutoff above
+    // did not move.
+    Animated.timing(bgAnim, {
+      toValue: 1,
+      duration: 320,
+      useNativeDriver: false,
+    }).start();
     Animated.timing(fadeAnim, {
       toValue: 0,
-      duration: 220,
+      duration: 320,
+      delay: 80,
       useNativeDriver: true,
     }).start(() => onFinish());
   }).current;
@@ -80,22 +103,37 @@ export function AnimatedSplashScreen({ onFinish, serverWaking = false }: Animate
   }, [player, triggerFinish]);
 
   return (
-    <AnimatedView style={[styles.container, { opacity: fadeAnim }]} pointerEvents="none">
-      <View style={styles.videoContainer}>
+    <AnimatedView
+      style={[styles.container, { opacity: fadeAnim, backgroundColor: animatedBackgroundColor }]}
+      pointerEvents="none"
+    >
+      <AnimatedView style={[styles.videoContainer, { backgroundColor: animatedBackgroundColor }]}>
         <VideoView
           player={player}
           style={styles.video}
           contentFit="contain"
           nativeControls={false}
         />
-      </View>
+      </AnimatedView>
     </AnimatedView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    // Absolute + all four edges, not flex:1 -- this is the actual bug behind
+    // the visible white strips at the very top/bottom of the splash. The
+    // app's real screens use SafeAreaView (edge-to-edge aware, paints its own
+    // background into the status/nav-bar inset regions); this component used
+    // a plain flex:1 View, which does not reliably claim those regions under
+    // edge-to-edge (AppTheme's transparent status/nav bar + no explicit
+    // android:windowBackground), leaving the system's default white showing
+    // through in exactly those strips for the whole 2.25s of playback.
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     // Warm off-white background (#F4F1E4) matching the video background seamlessly
     backgroundColor: '#F1EEE1',
     alignItems: 'center',
@@ -116,6 +154,17 @@ const styles = StyleSheet.create({
   video: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#F1EEE1',
+    // Field finding (2026-10-30): confirmed live via frame-by-frame
+    // recording -- VideoView is a native video surface, not a plain RN
+    // View, and it paints its OWN background from this static style prop
+    // independently of React's animation updates. With a hardcoded cream
+    // fill here, the already-correctly-crossfading parent (videoContainer,
+    // animatedBackgroundColor) kept getting visually overridden by this
+    // frozen cream rectangle right at the video's own bounds, producing a
+    // clean white/cream/white banded seam exactly at that edge once the
+    // parent had animated further toward white than this ever did.
+    // Transparent lets the parent's own (correctly animating) background
+    // show through any letterboxed gap instead.
+    backgroundColor: 'transparent',
   },
 });

@@ -2,6 +2,7 @@ import React, { Component, useCallback, useEffect, useMemo, useRef, useState } f
 import { ActivityIndicator, Animated, Easing, Image, Modal, Platform, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Location from 'expo-location';
 
 // Keeps Android's native cold-start splash (app.json's expo-splash-screen
 // config: our logo-mark on the same cream background the JS splash uses)
@@ -62,6 +63,7 @@ import { Key, Lang, LANGS } from './src/i18n';
 import { logError } from './src/errorLog';
 import { applyDownloadedUpdate, checkForAppUpdate, AppUpdateInfo } from './src/updates';
 import { AdviceTab } from './src/screens/AdviceTab';
+import { ChatAssistant } from './src/components/ChatAssistant';
 import { DataTab } from './src/screens/DataTab';
 import { FieldForm } from './src/screens/FieldForm';
 import { HomeTab } from './src/screens/HomeTab';
@@ -70,6 +72,7 @@ import { AddAccountScreen, AuthScreen, LanguageScreen, PermissionsScreen } from 
 import { CoachTour, TourStep } from './src/components/CoachTour';
 import { NotificationsProvider, useNotifications } from './src/notifications';
 import { registerBackgroundAlerts, setBackgroundField } from './src/backgroundAlerts';
+import { registerForPushNotifications, unregisterForPushNotifications } from './src/push';
 import { emitAccountSignedIn, emitAccountSignedOut, onAccountEvent } from './src/accountEvents';
 import { playOnboardingClip, stopAudio } from './src/audio';
 import { getReminderSettings } from './src/reminderSettings';
@@ -95,39 +98,19 @@ import Constants from 'expo-constants';
 function Header() {
   const ctx = React.useContext(AppCtx);
   if (!ctx || !ctx.field) return null;
-  const { field, fields, selectField, lang } = ctx;
+  const { field } = ctx;
 
   return (
-    <View style={{ paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: S.sm, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.border }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48 }}>
-        <View style={{ width: 48, alignItems: 'flex-start' }}>
-          <Image source={require('./assets/logo-mark.png')} style={{ width: 40, height: 40 }} resizeMode="contain" />
+    <View style={{ paddingHorizontal: S.lg, paddingTop: 6, paddingBottom: 6, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.border }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 34 }}>
+        <View style={{ width: 32, alignItems: 'flex-start' }}>
+          <Image source={require('./assets/logo-mark.png')} style={{ width: 26, height: 26 }} resizeMode="contain" />
         </View>
         <View style={{ flex: 1, alignItems: 'center' }}>
-          <Text style={{ fontSize: 19, fontWeight: '800', color: C.text }} numberOfLines={1}>{field.name}</Text>
-          {field.current_crop ? <Text style={{ fontSize: 13, color: C.muted, marginTop: 1 }} numberOfLines={1}>{cropLabel(lang, field.current_crop)}</Text> : null}
+          <Text style={{ fontSize: 15, fontWeight: '700', color: C.text }} numberOfLines={1}>{field.name}</Text>
         </View>
-        <View style={{ width: 48 }} />
+        <View style={{ width: 32 }} />
       </View>
-      {fields.length > 1 ? (
-        // one scrollable row: with several fields the chips used to wrap into many rows and push the content off screen
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginTop: S.xs }} contentContainerStyle={{ paddingRight: S.lg }}>
-          {fields.map((f) => (
-            <TouchableOpacity
-              key={f.id}
-              onPress={() => selectField(f.id)}
-              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
-              style={{
-                borderWidth: 1, borderColor: f.id === field.id ? C.accent : C.border,
-                backgroundColor: f.id === field.id ? C.accent : 'transparent',
-                borderRadius: 16, paddingHorizontal: S.md, paddingVertical: 6, marginRight: S.sm,
-              }}
-            >
-              <Text style={{ fontSize: 13, color: f.id === field.id ? C.accentText : C.muted }}>{f.name}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      ) : null}
     </View>
   );
 }
@@ -201,23 +184,23 @@ function TabBarButton({
       <TouchableOpacity
         onPress={onPress}
         activeOpacity={0.75}
-        style={{ paddingTop: 8, paddingBottom: 10, alignItems: 'center' }}
+        style={{ paddingTop: 5, paddingBottom: 6, alignItems: 'center' }}
       >
         <View
           style={{
-            height: 3,
-            width: 28,
+            height: 2,
+            width: 22,
             borderRadius: 2,
-            marginBottom: 6,
+            marginBottom: 4,
             backgroundColor: on ? C.accent : 'transparent',
           }}
         />
         <Animated.View style={{ alignItems: 'center', transform: [{ scale }] }}>
-          <Icon name={icon} size={24} color={on ? C.accent : C.muted} />
+          <Icon name={icon} size={20} color={on ? C.accent : C.muted} />
           <Text
             style={{
-              fontSize: 11,
-              marginTop: 3,
+              fontSize: 10,
+              marginTop: 2,
               fontWeight: on ? '700' : '500',
               color: on ? C.accent : C.muted,
             }}
@@ -404,6 +387,41 @@ function RootInner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
   const t = useMemo(() => makeT(lang), [lang]);
   const field = fields.find((f) => f.id === fieldId) ?? fields[0] ?? null;
 
+  // Auto-fill district/state from on-device GPS once per farmer per app
+  // session, instead of asking them to type it in -- silent best-effort:
+  // if location permission was already denied, requestForegroundPermissionsAsync
+  // resolves 'denied' without re-prompting, so this never nags. Guarded by
+  // districtDetectAttempted so a slow/failed attempt isn't retried on every
+  // re-render, and skipped entirely once the farmer already has a district
+  // (e.g. set by an admin) so it never overwrites that.
+  const districtDetectAttempted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!farmer || farmer.district || districtDetectAttempted.current === farmer.id) return;
+    districtDetectAttempted.current = farmer.id;
+    (async () => {
+      try {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== 'granted') return;
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        const [hit] = await Location.reverseGeocodeAsync({
+          latitude: loc.coords.latitude,
+          longitude: loc.coords.longitude,
+        });
+        const district = hit?.subregion || hit?.district || hit?.city;
+        const state = hit?.region;
+        if (!district && !state) return;
+        const updated = await patchMe({
+          ...(district ? { district } : {}),
+          ...(state ? { state } : {}),
+        });
+        setFarmer(updated);
+      } catch {
+        // Best-effort only -- no permission, no GPS fix, or offline is fine;
+        // the farmer can still be set manually later from the admin dashboard.
+      }
+    })();
+  }, [farmer?.id, farmer?.district]);
+
   // Reschedule notifications when signing in or switching accounts
   useEffect(() => {
     const unsubIn = onAccountEvent('accountSignedIn', () => {
@@ -446,6 +464,7 @@ function RootInner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
     if (farmer) emitAccountSignedOut(farmer.id);
     clearScheduledNotifications();
     setBackgroundField(undefined, undefined);
+    void unregisterForPushNotifications();
     const id = accounts.getActiveAccountId();
     if (id) {
       await accounts.markSessionExpired(id);
@@ -627,6 +646,10 @@ function RootInner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
 
   const removeAccount = useCallback(async (id: string) => {
     const wasActive = id === activeAccountId;
+    if (wasActive) {
+      // Unregister push while this account's session token and scoped cache are still active.
+      await unregisterForPushNotifications();
+    }
     // That account's own token, not whatever's active right now -- accounts.remove
     // below deletes the stored token, so this has to happen first.
     const token = await accounts.getTokenFor(id);
@@ -701,6 +724,7 @@ function RootInner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
     if (phase !== 'main' || !fieldIdForAlerts) return;
     setBackgroundField(fieldIdForAlerts, fieldNameForAlerts); // so alerts still arrive when the app is closed
     registerBackgroundAlerts();
+    void registerForPushNotifications(); // real Android push -- reaches a closed app/other devices, unlike the local polling above
     let stop = false;
     const check = async () => {
       try {
@@ -828,6 +852,7 @@ function RootInner({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }
                 />
               ))}
             </View>
+            <ChatAssistant />
           </>
         )}
         {tourPending && fields.length > 0 && !form ? (

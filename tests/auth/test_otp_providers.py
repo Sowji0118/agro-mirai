@@ -168,3 +168,46 @@ def test_sms_gateway_sender_succeeds_after_one_retry(monkeypatch):
     sender = SmsGatewaySender(username="u", password="p")
     sender.send("+919000000001", "123456")  # should not raise
     assert calls["n"] == 2
+
+
+def test_sms_gateway_custom_url_and_optional_device_id(monkeypatch):
+    captured = {}
+
+    def fake_post(url, json, auth, timeout):
+        captured["url"] = url
+        captured["json"] = json
+        return _FakeResponse(200)
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    sender, _ = build_otp_sender({
+        "OTP_PROVIDER": "sms_gateway",
+        "SMS_GATEWAY_USER": "u",
+        "SMS_GATEWAY_PASS": "p",
+        "SMS_GATEWAY_URL": "http://192.168.1.50:8080/message",
+        "SMS_GATEWAY_DEVICE_ID": "dev-123",
+    })
+    sender.send("+919000000001", "123456")
+
+    assert captured["url"] == "http://192.168.1.50:8080/message"
+    assert captured["json"]["deviceId"] == "dev-123"
+
+
+def test_sms_gateway_omits_device_id_when_unset(monkeypatch):
+    captured = {}
+
+    def fake_post(url, json, auth, timeout):
+        captured["url"] = url
+        captured["json"] = json
+        return _FakeResponse(200)
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    sender, _ = build_otp_sender({
+        "OTP_PROVIDER": "sms_gateway",
+        "SMS_GATEWAY_USER": "u",
+        "SMS_GATEWAY_PASS": "p",
+    })
+    sender.send("+919000000001", "123456")
+
+    assert "deviceId" not in captured["json"]
