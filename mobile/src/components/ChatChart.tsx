@@ -7,13 +7,8 @@ import { C, S } from '../theme';
 const CHART_H = 140;
 const PAD = 24;
 
-/** Plain bar/line chart rendered client-side from the model's structured
- * chart block (Module 58) -- the free-tier text models can't generate
- * images, so the system prompt asks for {type, labels, values} JSON and
- * this renders it, same custom-SVG approach as Charts.tsx's meters. Width
- * tracks the chat bubble's own layout (via onLayout) rather than a fixed
- * px value, so it fits any phone or tablet width without overflowing or
- * looking stranded on a wide screen. */
+/** Plain bar/line chart rendered client-side from structured {type, labels, values} JSON.
+ * Width tracks the chat bubble's own layout via onLayout. */
 export function ChatChart({ chart }: { chart: ChatChartData }) {
   const { width: winW } = useWindowDimensions();
   const [chartW, setChartW] = useState(() => Math.round(Math.min(winW * 0.78, 320)));

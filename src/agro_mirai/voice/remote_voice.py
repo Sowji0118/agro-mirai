@@ -1,5 +1,5 @@
 """``RemoteVoiceService`` — implements the ``VoiceService`` Protocol by
-calling the standalone ``services/voice`` container over HTTP (Module 21).
+calling the standalone ``services/voice`` container over HTTP.
 
 A third adapter alongside ``AI4BharatVoiceService`` (real, local/in-
 process) and ``BhashiniVoiceAdapter`` (stub). This one is real too, but
@@ -9,7 +9,7 @@ callers elsewhere in this codebase (``ExplanationService`` etc.) don't
 need to change to consume it — same Protocol shape, different transport.
 
 Uses ``requests``, consistent with ``agro_mirai.api.cnn_client`` and the
-Module 03 acquisition adapters.
+acquisition adapters.
 """
 import os
 

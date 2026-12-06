@@ -22,7 +22,6 @@ services:
       ignoredPaths:
         - mobile/**
         - web/**
-        - docs/**
         - '**/*.md'
     envVars:
       - key: FLASK_ENV
@@ -92,7 +91,6 @@ services:
       ignoredPaths:
         - mobile/**
         - web/**
-        - docs/**
         - '**/*.md'
     envVars:
       - key: PYTHON_VERSION

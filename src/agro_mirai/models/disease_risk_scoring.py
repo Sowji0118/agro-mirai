@@ -1,7 +1,7 @@
-"""Pure disease-risk scoring function over a Module 05 ``FeatureVector``.
+"""Pure disease-risk scoring function over a ``FeatureVector``.
 
 Implements exactly the weighted threshold system documented in
-``decisions/0009-disease-risk-model.md`` — read that ADR before changing
+``the project specification`` — read that ADR before changing
 any weight, threshold, or window choice here. No sklearn, no trained
 artifact: this is a rule-based composite score, not a classifier.
 """
@@ -41,9 +41,9 @@ _RISK_WINDOW_DAYS = {
     "severe": 1,
 }
 
-# Public aliases — reused by ImageDiseaseRiskModel (Module 20) so the
+# Public aliases — reused by ImageDiseaseRiskModel so the
 # risk-level -> action/window lookup stays single-sourced across the
-# rule-based and CNN-based disease paths, per ADR 0009's CNN upgrade path.
+# rule-based and CNN-based disease paths, per design spec CNN upgrade path.
 RISK_ACTION = _RISK_ACTION
 RISK_WINDOW_DAYS = _RISK_WINDOW_DAYS
 
@@ -80,7 +80,7 @@ def score_disease_risk(vector: FeatureVector) -> DiseaseRiskScore:
     Raises ``ValueError`` if ``humidity_pct_mean_14d`` or
     ``temp_c_mean_14d`` are ``None`` — both are expected to always be
     present given ``FeatureBuilder``'s weather-required invariant; see
-    ADR 0009's confidence-formula note.
+    design spec confidence-formula note.
     """
     if vector.humidity_pct_mean_14d is None or vector.temp_c_mean_14d is None:
         raise ValueError(

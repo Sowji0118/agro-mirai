@@ -1,5 +1,5 @@
 """Checks real remaining free-tier quota on every OpenRouter/Groq key
-pool this project uses (Module 60) -- the thing tools/quota_alert_sweep.py
+pool this project uses -- the thing tools/quota_alert_sweep.py
 runs periodically to email the admin before a pool actually runs dry.
 
 Three logical pools, each backed by an OpenRouter sub-pool and a Groq

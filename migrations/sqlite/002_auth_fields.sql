@@ -1,9 +1,9 @@
--- Module 19 — multi-tenant auth fields on farmers.
+-- — multi-tenant auth fields on farmers.
 -- Hand-written (not gen_migrations.py output): 001_init.sql already
 -- creates email/password_hash/role on a FRESH database (CREATE TABLE IF
 -- NOT EXISTS picks them up automatically once schema.yaml is
 -- regenerated). This file is the migration path for a database file
--- created before Module 19 -- e.g. an existing local agro_mirai.db or
+-- created before - e.g. an existing local agro_mirai.db or
 -- seed_fixture.db -- where those columns don't exist yet. SQLite's
 -- ALTER TABLE ADD COLUMN has no IF NOT EXISTS, so SQLiteDataStore
 -- applies each statement individually and tolerates "duplicate column"

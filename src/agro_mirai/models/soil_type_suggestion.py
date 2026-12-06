@@ -1,5 +1,5 @@
 """Suggests the Indian soil-order label (``Field.soil_type``) that best
-matches a location's real, measured soil chemistry (Module 61 — raised
+matches a location's real, measured soil chemistry (— raised
 directly by a teammate: a farmer picking a soil type the location's real
 soil data doesn't actually support got no feedback at all).
 

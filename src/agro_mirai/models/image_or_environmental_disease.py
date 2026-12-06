@@ -1,14 +1,14 @@
 """Chooses the vision-LLM / CNN / environmental (rule-based) disease-risk
 path for a single call, with the hard fallback-to-environmental
-requirement (Module 21): if a photo was submitted but every image tier is
+requirement: if a photo was submitted but every image tier is
 unreachable, times out, or errors, this NEVER raises — it returns a
 schema-valid ``DiseaseRiskAlert`` from the rule-based model instead,
 tagged ``source="environmental_fallback"``.
 
 Shared by both the API route (``api/routes/disease_image.py``) and
 ``DecisionEngine.recommend``'s optional image path, so the choice logic
-lives in exactly one place — see ``decisions/0019-deployment-architecture.md``
-and ``decisions/0018-disease-cnn.md``'s "additive, not integrated into
+lives in exactly one place — see ``the project specification``
+and ``the project specification``'s "additive, not integrated into
 DecisionEngine yet" section, which this module closes.
 
 AI cascade restructure (scratch/restructure-plan.md): added a dedicated

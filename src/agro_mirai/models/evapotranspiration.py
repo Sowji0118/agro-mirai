@@ -1,6 +1,6 @@
 """Reference evapotranspiration (ET0) — Hargreaves-Samani method.
 
-Module 17: replaces the fixed urgency->depth-mm lookup table in
+replaces the fixed urgency->depth-mm lookup table in
 ``irrigation_prediction_model.py`` with a physically grounded water
 balance. ET0 is the rate at which a well-watered reference grass surface
 loses water to the atmosphere; combined with a crop coefficient (Kc, see
@@ -12,12 +12,12 @@ actual water demand a field needs replaced.
 vapor pressure deficit (dewpoint/relative humidity at a sub-daily
 resolution) — none of which this project reliably has: Open-Meteo's
 history/forecast calls used elsewhere in this codebase are configured
-for temp min/mean/max only (see ``docs/architecture.md`` Module 03).
+for temp min/mean/max only (see ``the project specification`` ).
 Hargreaves-Samani needs only temperature (min/mean/max) and
 extraterrestrial radiation, which is computable purely from latitude and
 day-of-year — no sensor at all. This fits what ``Field_`` (`latitude`)
 and ``FeatureVector`` (`temp_c_min_7d`/`temp_c_mean_7d`/`temp_c_max_7d`,
-Module 17 additions) actually carry. Hargreaves-Samani is a well-
+additions) actually carry. Hargreaves-Samani is a well-
 established FAO-endorsed alternative for exactly this data-scarce
 situation (FAO-56 §K, Annex).
 

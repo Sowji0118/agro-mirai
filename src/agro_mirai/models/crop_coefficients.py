@@ -1,4 +1,4 @@
-"""Crop coefficient (Kc) lookup by crop and growth stage — Module 17.
+"""Crop coefficient (Kc) lookup by crop and growth stage — .
 
 Source: Allen, R.G. et al. (1998), FAO Irrigation and Drainage Paper 56,
 Table 12 ("Single crop coefficients, Kc, ... for non stressed, well
@@ -10,7 +10,7 @@ canopy), ``Kc_end`` (late-season, senescence) — covering the
 
 **Coverage / honesty about approximation.** This table covers the 22
 crop labels the trained crop-recommendation classifier actually
-predicts (``docs/eval/crop_rf_eval.json``'s ``labels`` field — the
+predicts (``the project specification``'s ``labels`` field — the
 model/dataset's real label set, not guessed). FAO-56 Table 12 does not
 have an entry for every one of those 22 crops (it's an agronomic
 reference table, not exhaustive of India's cropping list), so crops
@@ -63,8 +63,8 @@ class KcCurve:
 
 
 # FAO-56 Table 12 values (or the documented analog noted in the module
-# docstring). Crop names match specs/core/enums.md's `crop_type` enum /
-# docs/eval/crop_rf_eval.json's `labels` list exactly.
+# docstring). Crop names match the project specifications `crop_type` enum /
+# the project specifications `labels` list exactly.
 KC_TABLE: dict[str, KcCurve] = {
     "rice": KcCurve(1.05, 1.20, 0.90),
     "maize": KcCurve(0.30, 1.20, 0.35),

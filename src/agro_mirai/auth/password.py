@@ -2,7 +2,7 @@
 
 Not a hand-rolled hash (sha256(password), etc.) — bcrypt is a real,
 established KDF with a built-in per-hash salt and a tunable work factor.
-See decisions/0017-multi-tenant-v2.md for why bcrypt over argon2 (both
+ for why bcrypt over argon2 (both
 are acceptable per the module spec; bcrypt was picked for its smaller,
 dependency-free wheel and this project's scale).
 """

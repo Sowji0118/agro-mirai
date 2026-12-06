@@ -2,7 +2,7 @@
 
 Pure functions, no Flask/DataStore dependency. Each raises ``ValueError``
 with a human-readable message on failure; callers map that to a 400
-``ApiError``. ``validate_phone``/``validate_otp_code`` back Module 27's
+``ApiError``. ``validate_phone``/``validate_otp_code`` back
 Name+Phone+OTP auth (``api/routes/auth_v2.py``); ``validate_email``/
 ``validate_password_strength`` are kept for the out-of-band admin-account
 path (``api/routes/admin_ui.py``), which still authenticates via

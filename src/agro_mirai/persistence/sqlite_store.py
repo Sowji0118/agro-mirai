@@ -2,7 +2,7 @@
 
 Applies ``migrations/sqlite/001_init.sql`` against a local ``.db`` file
 (or ``:memory:`` for tests) on construction, then implements every
-method in ``specs/core/repository-interface.md``. Ownership is enforced
+method in ``the project specification``. Ownership is enforced
 by scoping every farmer-owned query with ``farmer_id`` (design rule 3);
 not-found reads return ``None`` (design rule 4); timestamps are
 timezone-aware UTC ``datetime`` in the public API and ISO-8601 TEXT on
@@ -116,7 +116,7 @@ class SQLiteDataStore:
         self._apply_quota_alerts_migration()
 
     def _apply_quota_alerts_migration(self) -> None:
-        """Module 60: quota-alert-email dedup -- brand new table, same
+        """quota-alert-email dedup -- brand new table, same
         pattern as _apply_push_tokens_migration. See
         migrations/sqlite/016_quota_alerts.sql."""
         sql = QUOTA_ALERTS_MIGRATION_PATH.read_text(encoding="utf-8")
@@ -138,7 +138,7 @@ class SQLiteDataStore:
         self._conn.commit()
 
     def _apply_push_tokens_migration(self) -> None:
-        """Module 59: Android push notifications -- brand new table, same
+        """Android push notifications -- brand new table, same
         CREATE-TABLE-IF-NOT-EXISTS pattern as _apply_chat_sessions_migration.
         See migrations/sqlite/015_push_tokens.sql."""
         sql = PUSH_TOKENS_MIGRATION_PATH.read_text(encoding="utf-8")
@@ -147,7 +147,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_chat_sessions_migration(self) -> None:
-        """Module 58: floating chatbot persisted sessions/messages, brand
+        """floating chatbot persisted sessions/messages, brand
         new tables -- CREATE TABLE/INDEX IF NOT EXISTS, same pattern as
         _apply_bug_reports_migration -- see
         migrations/sqlite/014_chat_sessions.sql."""
@@ -191,7 +191,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_conversations_migration(self) -> None:
-        """Module 57: Ask AI conversation history persistence in SQLite."""
+        """Ask AI conversation history persistence in SQLite."""
         sql = CONVERSATIONS_MIGRATION_PATH.read_text(encoding="utf-8")
         conn = self._conn
         conn.executescript(sql)
@@ -206,7 +206,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_admin_write_migration(self) -> None:
-        """Module 50: ALTER TABLE ADD COLUMN (bug_reports.status) has no
+        """ALTER TABLE ADD COLUMN (bug_reports.status) has no
         IF NOT EXISTS in SQLite, applied statement-by-statement with the
         "duplicate column name" failure tolerated -- same pattern as
         _apply_auth_migration. audit_log is CREATE TABLE IF NOT EXISTS,
@@ -225,7 +225,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_farmer_photo_migration(self) -> None:
-        """Module 30: same ADD-COLUMN-tolerating pattern as
+        """same ADD-COLUMN-tolerating pattern as
         _apply_auth_migration -- see migrations/sqlite/006_farmer_photo.sql."""
         sql = FARMER_PHOTO_MIGRATION_PATH.read_text(encoding="utf-8")
         conn = self._conn
@@ -241,7 +241,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_phone_unique_migration(self) -> None:
-        """Module 27: index-only, safe to re-run (CREATE UNIQUE INDEX IF
+        """index-only, safe to re-run (CREATE UNIQUE INDEX IF
         NOT EXISTS) -- see migrations/sqlite/005_phone_unique.sql."""
         sql = PHONE_UNIQUE_MIGRATION_PATH.read_text(encoding="utf-8")
         conn = self._conn
@@ -249,7 +249,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_disease_source_migration(self) -> None:
-        """Module 21: same ADD-COLUMN-tolerating pattern as
+        """same ADD-COLUMN-tolerating pattern as
         _apply_auth_migration -- see
         migrations/sqlite/003_disease_alert_source.sql's header."""
         sql = DISEASE_SOURCE_MIGRATION_PATH.read_text(encoding="utf-8")
@@ -266,7 +266,7 @@ class SQLiteDataStore:
         conn.commit()
 
     def _apply_auth_migration(self) -> None:
-        """Module 19: ALTER TABLE ADD COLUMN has no IF NOT EXISTS in
+        """ALTER TABLE ADD COLUMN has no IF NOT EXISTS in
         SQLite, so each statement is applied individually and a
         "duplicate column name" failure (already-migrated or
         freshly-generated-001 database) is tolerated -- see
@@ -349,7 +349,7 @@ class SQLiteDataStore:
         return self.get_farmer(farmer.id)  # type: ignore[return-value]
 
     def get_farmer_by_email(self, email: str) -> Farmer | None:
-        """Module 19. Case-sensitive on the stored value -- callers
+        """. Case-sensitive on the stored value -- callers
         normalise (lowercase) email before calling, per
         api/routes/admin_ui.py."""
         row = self._conn.execute(
@@ -358,7 +358,7 @@ class SQLiteDataStore:
         return self._row_to_farmer(row) if row else None
 
     def get_farmer_by_phone(self, phone: str) -> Farmer | None:
-        """Module 27. Exact match on the stored value -- callers
+        """. Exact match on the stored value -- callers
         normalise phone (strip whitespace) before calling, per
         api/routes/auth_v2.py."""
         row = self._conn.execute(
@@ -367,7 +367,7 @@ class SQLiteDataStore:
         return self._row_to_farmer(row) if row else None
 
     def list_all_farmers(self, limit: int = 500) -> list[Farmer]:
-        """Module 19: admin-only, unscoped by farmer_id -- callers must
+        """admin-only, unscoped by farmer_id -- callers must
         gate this behind an admin role check (src/agro_mirai/api/session_auth.py)."""
         rows = self._conn.execute(
             "SELECT * FROM farmers ORDER BY created_at DESC LIMIT ?", (limit,)
@@ -375,14 +375,14 @@ class SQLiteDataStore:
         return [self._row_to_farmer(r) for r in rows]
 
     def list_all_fields(self, limit: int = 1000):
-        """Module 19: admin-only, unscoped across all farmers."""
+        """admin-only, unscoped across all farmers."""
         rows = self._conn.execute(
             "SELECT * FROM fields ORDER BY created_at DESC LIMIT ?", (limit,)
         ).fetchall()
         return [self._row_to_field(r) for r in rows]
 
     def list_all_disease_risk_alerts(self, limit: int = 500) -> list[DiseaseRiskAlert]:
-        """Module 19/60: admin-only, unscoped across every field -- one
+        """admin-only, unscoped across every field -- one
         query instead of the N-queries-per-field pattern _per_field() in
         routes/admin.py used to use (a single flaky one of which used to
         500 the entire admin dashboard; see that fix's commit)."""
@@ -392,7 +392,7 @@ class SQLiteDataStore:
         return [self._row_to_disease(r) for r in rows]
 
     def list_all_advisories(self, limit: int = 500) -> list[Advisory]:
-        """Module 19/60: admin-only, unscoped across every field. See
+        """admin-only, unscoped across every field. See
         list_all_disease_risk_alerts's docstring."""
         rows = self._conn.execute(
             "SELECT * FROM advisories ORDER BY created_at DESC LIMIT ?", (limit,)
@@ -408,7 +408,7 @@ class SQLiteDataStore:
         return row["n"] if row else 0
 
     def list_all_feedback_with_advisories(self, limit: int = 2000):
-        """Module 19: admin-only. Returns (FeedbackEntry, Advisory) pairs
+        """admin-only. Returns (FeedbackEntry, Advisory) pairs
         across every farmer, joined so FeedbackAggregator.aggregate can
         be reused unmodified with the "scope = all farmers" input."""
         rows = self._conn.execute(
@@ -1332,7 +1332,7 @@ class SQLiteDataStore:
         self._conn.commit()
         return cursor.rowcount > 0
 
-    # --- Chat sessions (Module 58, floating chatbot) ---
+    # --- Chat sessions ---
     def save_push_token(self, farmer_id: str, token: PushToken) -> PushToken:
         now = _dt_to_text(token.updated_at)
         self._conn.execute(

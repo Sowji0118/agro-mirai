@@ -4,7 +4,7 @@ Used to wrap a RandomForest trained on the Kaggle crop dataset, but that
 model needs plant-available N/P/K which we never really have for a field,
 so live picks were wrong (watermelon for a cotton field). It now ranks the
 22 crops with the FAO EcoCrop ranges (temperature, soil pH, soil texture, a
-soft rainfall check) in ``ecocrop.py``. See decisions/0027. No model file
+soft rainfall check) in ``ecocrop.py``. No model file
 is needed; ``model_path`` is only kept so old callers still work.
 
 Input is a ``FeatureVector``; output is a schema-valid

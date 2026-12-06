@@ -1,6 +1,6 @@
-"""Data-acquisition adapters (Module 03).
+"""Data-acquisition adapters.
 
-The public surface Module 05+ depends on: the :class:`Adapter` interface,
+The public surface + depends on: the :class:`Adapter` interface,
 its :class:`FieldInput` argument, the typed error hierarchy, and the three
 concrete adapters. Import these; never a raw ``requests``/``ee`` client.
 """

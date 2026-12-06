@@ -8,7 +8,7 @@ full ``DecisionEngine`` for advisories), persists the result, and returns
 it. There is no separate "generate" endpoint in ``openapi.yaml``, so the
 read is what causes the compute.
 
-Module 23: the actual handler bodies moved to ``value_endpoints.py`` so
+the actual handler bodies moved to ``value_endpoints.py`` so
 ``/v1`` and ``/v2`` share one implementation instead of two that could
 drift — these routes are now thin wrappers differing from their ``/v2``
 counterparts only in the auth decorator and URL prefix.

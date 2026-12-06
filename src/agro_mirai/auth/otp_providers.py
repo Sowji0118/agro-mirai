@@ -1,4 +1,4 @@
-"""Pluggable OTP delivery (Module 56).
+"""Pluggable OTP delivery.
 
 ``agro_mirai.auth.otp`` only ever generates and stores a code; this
 module is the seam that decides what happens to it. One small
@@ -17,7 +17,7 @@ module is the seam that decides what happens to it. One small
   (https://docs.sms-gate.app/), cloud mode: a spare Android phone with
   an Indian SIM runs the gateway app and relays texts sent through its
   cloud API. Free for a demo; carriers may throttle it and the phone
-  must stay powered and online (see docs/SMS_OTP_SETUP.md). When
+  must stay powered and online. When
   ``SMS_APP_HASH`` is set, the mobile app's 11-char signature is appended
   to the message so Android's SMS Retriever API (``mobile/modules/sms-
   retriever``) auto-fills the code with no copy-paste at all.
@@ -79,7 +79,7 @@ class OtpSender:
 
 
 class LogOtpSender(OtpSender):
-    """Dev/demo only -- the original Module 27 behaviour. Never
+    """Dev/demo only -- the original behaviour. Never
     constructed in production (see ``build_otp_sender``)."""
 
     def send(self, phone: str, code: str, lang: str = "en") -> None:

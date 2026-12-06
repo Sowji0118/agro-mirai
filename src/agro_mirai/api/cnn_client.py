@@ -1,7 +1,7 @@
 """HTTP client for the standalone CNN inference service
-(``services/cnn-inference``), Module 21.
+(``services/cnn-inference``), .
 
-Uses ``requests`` — the same HTTP client Module 03's acquisition adapters
+Uses ``requests`` — the same HTTP client acquisition adapters
 (``acquisition/open_meteo.py``, ``acquisition/soilgrids.py``) already use
 for outbound calls, kept consistent here rather than introducing a new
 dependency. ``call_cnn_service`` never raises for a reachability problem

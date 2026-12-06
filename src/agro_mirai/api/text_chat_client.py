@@ -1,4 +1,4 @@
-"""Text-only chat client for the floating assistant (Module 58): OpenRouter
+"""Text-only chat client for the floating assistant: OpenRouter
 primary, Groq fallback, same cascade shape as vision_client.py (round-robin
 a key pool per provider, retry the next key then the next provider on any
 retryable failure, return ``None`` on total exhaustion so the caller
@@ -131,7 +131,7 @@ def build_chat_system_prompt(context: str, language_name: str) -> str:
     data below), tuned further for text chat's lower-literacy audience
     per the user's explicit instruction that this prompt is a first-class
     deliverable, not boilerplate. Plus the structured chart-block
-    instruction (Module 58) since this is text-only chat and the client
+    instruction since this is text-only chat and the client
     renders chart JSON itself."""
     return (
         "You are AGRO MIRAI, a farm advisor chatting with an Indian smallholder farmer "
@@ -201,7 +201,7 @@ _FALLBACK_TRANSLATIONS = {
 
 def rule_based_fallback_reply(store, farmer_id: str, message: str, language: str) -> str:
     """Deterministic, no-LLM fallback for when every OpenRouter/Groq key is
-    exhausted (Module 58, user-directed): rather than a bare 503, hand the
+    exhausted: rather than a bare 503, hand the
     farmer the most relevant already-saved advisory straight from the
     DataStore. Picks the field the farmer's own message names (by name,
     case-insensitively) when there is one, else the farmer's first field.

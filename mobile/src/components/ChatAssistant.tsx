@@ -98,8 +98,7 @@ function TypingDots() {
 }
 
 /** Past-sessions list -- lets the farmer pick up an earlier conversation
- * instead of only ever starting fresh (Module 58, user-directed: chat
- * history now persists server-side across app restarts/devices). */
+ * instead of starting fresh (persisted server-side across devices). */
 function HistoryList({ sessions, loading, onPick, onBack }: {
   sessions: ChatSessionSummary[]; loading: boolean; onPick: (s: ChatSessionSummary) => void; onBack: () => void;
 }) {

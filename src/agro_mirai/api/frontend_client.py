@@ -1,6 +1,6 @@
 """In-process HTTP client the frontend blueprint uses to talk to Module
 11's JSON API — never imports ``DecisionEngine`` or any model class
-directly (see ``decisions/0013-frontend-platform-sequencing.md``).
+directly (see ``the project specification``).
 
 Uses ``current_app.test_client()`` to issue a real request/response round
 trip through the full blueprint/auth/error-handling stack, attaching the

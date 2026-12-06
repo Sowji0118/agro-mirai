@@ -1,4 +1,4 @@
-"""Module 34 follow-up 2: typical soil-chemistry values keyed by the
+"""typical soil-chemistry values keyed by the
 farmer-picked ``Field.soil_type`` label ("Alluvial" / "Black" / "Red" /
 "Laterite" / "Mountain" / "Desert" / "Peaty/Marshy"), used **only** as a
 fallback when the real SoilGrids-sourced ``SoilSample`` genuinely has no
@@ -6,7 +6,7 @@ chemistry values for that pixel (all of ph/N/P/K came back ``None`` —
 see ``soilgrids.py``'s "no-data pixel yields a sample with no chemistry
 values" comment). The primary, preferred source of truth for the crop
 model remains the real ``SoilSample`` (``source="soilgrids"`` or
-``"lab_report"``) once Module 34 follow-up 2's live wiring populates it —
+``"lab_report"``) once live wiring populates it —
 this table never overrides a real value, it only fills a genuine gap.
 
 Values are broad, commonly-cited regional typicals for each Indian soil
@@ -16,9 +16,9 @@ lab data, and is flagged as such via ``FeatureVector.soil_source ==
 "soil_type_fallback"`` so nothing downstream can mistake it for a
 measured value. Sources: ICAR-NBSS&LUP soil-order chemistry summaries
 and FAO/ICAR extension-bulletin ranges (same class of source already
-used for regional crop suitability, decisions/0016).
+used for regional crop suitability, the project specification).
 """
-# Keys match specs/core/enums.md's `soil_type` enum exactly.
+# Keys match the project specifications `soil_type` enum exactly.
 # (ph, nitrogen_mg_per_kg, phosphorus_mg_per_kg, potassium_mg_per_kg, organic_carbon_pct)
 SOIL_TYPE_TYPICAL_VALUES: dict[str, dict[str, float]] = {
     "alluvial": {"ph": 7.5, "nitrogen_mg_per_kg": 280.0, "phosphorus_mg_per_kg": 15.0, "potassium_mg_per_kg": 200.0, "organic_carbon_pct": 0.55},
@@ -39,7 +39,7 @@ _GENERIC = {
     for key in ("ph", "nitrogen_mg_per_kg", "phosphorus_mg_per_kg", "potassium_mg_per_kg", "organic_carbon_pct")
 }
 
-# Module 34 follow-up 3: typical topsoil field-capacity moisture (% by
+# typical topsoil field-capacity moisture (% by
 # volume, "typical moist" field condition, not saturation) per soil_type,
 # used to fill SoilSample.moisture_pct — SoilGrids never returns a
 # moisture reading at all (it is a static-property database: ph/N/P/K/

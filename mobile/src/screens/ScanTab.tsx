@@ -376,8 +376,7 @@ export function ScanTab() {
       // of a cached guess; the existing network-error handling in the catch
       // block below already covers genuine offline/timeout failures.
       // Read the local file through expo-file-system's File (a Blob) instead
-      // of fetch(file://): on Android fetch() can "succeed" with a 14-byte
-      // "File not found" body that then uploads as the image (Module 34).
+      // of fetch(file://), which on Android can return a stub error body.
       const f = new ExpoFile(imageUri);
       if (!f.exists || !f.size) throw new ApiError(-1, t('scanErrorFile'));
       const r = await scanLeaf(field.id, f as unknown as Blob, lang);

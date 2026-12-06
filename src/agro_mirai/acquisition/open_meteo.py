@@ -1,7 +1,7 @@
 """Weather adapter — Open-Meteo (no API key required).
 
 Maps Open-Meteo responses to ``WeatherReading`` records
-(``specs/core/schema.yaml``). Two entry points:
+(``the project specification``). Two entry points:
 
 * :meth:`WeatherAdapter.fetch` — current conditions plus a short-range
   daily forecast (the ``/v1/forecast`` endpoint).
@@ -9,7 +9,7 @@ Maps Open-Meteo responses to ``WeatherReading`` records
   archive/reanalysis endpoint (``/v1/archive``).
 
 Units: Open-Meteo's defaults are already metric and match
-``docs/conventions.md`` §5 — °C, mm, % — **except wind**, whose default
+``the project specification`` §5 — °C, mm, % — **except wind**, whose default
 is km/h. We pass ``wind_speed_unit=ms`` explicitly so ``wind_mps`` needs
 no conversion. There is deliberately no arithmetic unit conversion
 anywhere in this file; the only "conversion" is that request parameter.

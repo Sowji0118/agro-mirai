@@ -1,5 +1,5 @@
 """Main-API-side client for the standalone voice service
-(``services/voice``), Module 23 (Blocker B).
+(``services/voice``), .
 
 Mirrors ``agro_mirai.api.cnn_client``'s never-raise contract: every
 function here returns ``None`` on any unavailability (unset
@@ -9,7 +9,7 @@ client-distinguishable degradation response, never a bare 500" contract
 without a try/except at every call site. Talks to the service only via
 ``agro_mirai.voice.remote_voice.RemoteVoiceService`` — an HTTP client, so
 AI4Bharat/torch are never imported into this process
-(decisions/0019-deployment-architecture.md).
+.
 """
 import logging
 import os
@@ -119,11 +119,11 @@ def _sarvam_pieces(paragraph: str) -> list[str]:
 
 
 def translate_text(text: str, source_lang: str, target_lang: str) -> str | None:
-    """Never-raise translate of server-generated English text (Module 34
-    follow-up, reworked in Module 39, re-ordered Module 58): reuses
+    """Never-raise translate of server-generated English text (
+    follow-up, reworked in , re-ordered ): reuses
     ``RemoteVoiceService``/IndicTrans2 first, Sarvam second -- the heavy
     service is the primary voice stack now that it's isolated onto its
-    own instance (decisions/0019), Sarvam is the fallback for when it's
+    own instance, Sarvam is the fallback for when it's
     down/OOM'd, not the other way around. Long text is split into
     paragraphs and sentence-sized chunks (a whole advisory in one call
     was rejected with 422) and every result is cached in memory, so a
@@ -190,7 +190,7 @@ _PIPER_LANGS = {"en", "hi"}
 
 def _speak(text: str, language: str) -> bytes | None:
     """en/hi: unchanged -- Sarvam Bulbul first (~1 s, natural voice), the
-    light Piper service second. kn/te (Module 58): the opposite order --
+    light Piper service second. kn/te: the opposite order --
     agro-mirai-voice-heavy's VITS first (the real voice stack), Sarvam
     second as a fallback for when the heavy service is down/OOM'd, then
     ``None`` so the caller's existing text-instead-of-audio path (mobile's
@@ -247,11 +247,11 @@ def transcribe_audio(audio_bytes: bytes, expected_lang: str | None = None) -> tu
 def _build_grounded_context(store, farmer_id: str) -> str:
     """Renders this farmer's own fields + latest advisory per field into
     plain text for the Gemini prompt — the "grounded in this app's own
-    data, not a generic LLM answer" requirement from Module 30's research.
+    data, not a generic LLM answer" requirement from research.
     Farmer-scoped only: every read here goes through the same
     ``farmer_id``-scoped ``DataStore`` methods every other route uses, so
     one farmer's question can never pull another farmer's data into the
-    prompt (ADR 0003's ownership rule, unchanged)."""
+    prompt (design spec ownership rule, unchanged)."""
     fields = store.list_fields(farmer_id, limit=_MAX_FIELDS_IN_PROMPT)
     if not fields:
         return "This farmer has no fields registered yet."
@@ -268,7 +268,7 @@ def _build_grounded_context(store, farmer_id: str) -> str:
 
 
 def synthesize_answer_audio(text: str, language: str) -> bytes | None:
-    """Never-raise TTS for a Gemini answer (Module 30) — same contract as
+    """Never-raise TTS for a Gemini answer — same contract as
     ``synthesize_advisory_audio``, minus the Advisory-specific translate
     step since the answer is already generated in ``language``."""
     return _speak(text, language)

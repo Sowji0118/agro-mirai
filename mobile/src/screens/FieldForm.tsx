@@ -111,12 +111,8 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Module 61 (raised by a teammate): once the field's location is known,
-  // check what soil type the real measured chemistry there actually
-  // suggests -- shown as a non-blocking hint at the soil-type step, not
-  // an override, since a farmer may know their own field better than a
-  // coarse global soil model. Fires once per location, silently does
-  // nothing if SoilGrids is unreachable (never fabricates a suggestion).
+  // Once the field's location is known, suggest a matching soil type from
+  // SoilGrids chemistry as a non-blocking hint.
   useEffect(() => {
     const latN = parseFloat(lat);
     const lonN = parseFloat(lon);

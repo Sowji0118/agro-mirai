@@ -1,9 +1,9 @@
-"""``/v2/admin`` — Admin dashboard API (Module 19, writes added Module 50).
+"""``/v2/admin`` — Admin dashboard API.
 
 Every write route here (PATCH/DELETE) is behind @require_admin and logs
 an audit_log row via api/audit.write_audit_log -- see
-decisions/0030-admin-write-actions.md for why the original read-only
-scope (decisions/0017) was superseded.
+the project specification for why the original read-only
+scope was superseded.
 """
 import dataclasses
 import json
@@ -344,7 +344,7 @@ def list_pending_otps():
 @admin_bp.get("/otps/lookup")
 @require_admin
 def lookup_otp():
-    """Backup path for when a real SMS doesn't arrive (Module 57) --
+    """Backup path for when a real SMS doesn't arrive --
     works regardless of OTP_PROVIDER, unlike /otps above. Reads the
     otp_issued line auth_v2.py logs on every send straight out of
     Render's own log stream; never stores an OTP anywhere new."""
@@ -369,7 +369,7 @@ def lookup_otp():
 @admin_bp.get("/logs")
 @require_admin
 def live_logs():
-    """Live Logs tab (Module 54): recent lines from this service's own
+    """Live Logs tab: recent lines from this service's own
     Render log stream, read-only. ``since`` (ISO 8601 timestamp of the
     newest line the client already has) fetches only newer lines, so the
     dashboard can poll this every few seconds instead of re-fetching the

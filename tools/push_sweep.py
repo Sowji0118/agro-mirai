@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Periodic Android push sweep (Module 59) -- the thing that makes push
+"""Periodic Android push sweep for proactive irrigation alerts.
 notifications actually *proactive* rather than a copy of the in-app
 screen. The disease-scan push (value_endpoints.py's compute_disease_risk_
 image) only fires at the moment a farmer scans a leaf; this script is

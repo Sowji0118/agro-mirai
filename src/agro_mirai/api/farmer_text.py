@@ -171,7 +171,7 @@ def plain_irrigation(rationale: str | None) -> str | None:
 
 
 # Rough bounding box of Karnataka: the crop model's regional check
-# (models/regional_suitability.py, decisions/0016) is a hard-coded
+# (models/regional_suitability.py, the project specification) is a hard-coded
 # Bellary/Karnataka list, so its "not grown in your region" caveat is only
 # meaningful for fields there.
 _KARNATAKA = (11.5, 18.5, 74.0, 78.6)  # lat_min, lat_max, lon_min, lon_max

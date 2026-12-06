@@ -12,13 +12,10 @@ import { onAccountEvent } from './accountEvents';
  *   - Expo Go only     -> the OS layer is unavailable there, so the in-app banner stands in
  *   - daily reminder   -> `setDailyReminder(text)` schedules a 7:00 notification with today's advice;
  *                         the OS delivers it even when the app is closed
- *  Remote push needs a dev/release build + backend token registration --
- *  see docs/MOBILE_ONBOARDING_NOTIFICATIONS.md.
+ *  Remote push needs a dev/release build with backend token registration.
  *
- *  Module 60 (2026-10-28, user-directed): removed the in-app notification
- *  inbox (bell icon + drawer) entirely -- real Android notifications are
- *  the system of record for anything the farmer missed; the in-app layer
- *  is just a transient popup for what's happening right now. */
+ *  Real Android notifications serve as the system of record for alerts;
+ *  the in-app layer is a transient popup for active-session updates. */
 
 export type Notif = { id: string; title: string; body: string; severity?: string; ts: number };
 type NotifCtx = {

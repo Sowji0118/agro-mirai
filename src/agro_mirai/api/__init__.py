@@ -1,5 +1,5 @@
-"""Flask API layer (Module 11) — exposes ``DecisionEngine`` and the
-``DataStore`` behind HTTP endpoints matching ``specs/core/openapi.yaml``.
+"""Flask API layer — exposes ``DecisionEngine`` and the
+``DataStore`` behind HTTP endpoints matching ``the project specification``.
 
 Nothing outside ``src/`` imports the model classes directly after this
 module; everything goes through ``create_app``.

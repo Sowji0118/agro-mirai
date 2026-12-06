@@ -4,8 +4,8 @@
 Calls ``CropRecommendationModel``/``IrrigationPredictionModel``/
 ``DiseaseRiskModel`` and ``ExplanationService`` for a ``Field`` +
 ``FeatureVector``, then assembles the results into a single
-schema-valid ``Advisory`` (``specs/core/schema.yaml``). This is a
-compositor, not an arbiter — see ``decisions/0011-decision-engine.md``
+schema-valid ``Advisory`` (``the project specification``). This is a
+compositor, not an arbiter — see ``the project specification``
 for why conflicts between model outputs are surfaced unmodified rather
 than synthesized, why all three models are always called, and why the
 alert-threshold signal reuses ``Advisory.severity`` instead of a new
@@ -46,7 +46,7 @@ class DecisionEngine:
         )
 
     def recommend(self, field, features: FeatureVector, image_bytes: bytes | None = None) -> Advisory:
-        """``image_bytes``: Module 21, optional. When given, the disease
+        """``image_bytes``: , optional. When given, the disease
         leg tries the CNN image path first (via
         ``image_or_environmental_disease.resolve_disease_alert``), falling
         back to the existing rule-based ``disease_model`` path on any CNN

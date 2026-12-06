@@ -3,7 +3,7 @@
 Talks to Supabase Postgres via the ``supabase-py`` client (PostgREST
 under the hood), against the tables created by
 ``migrations/postgres/001_init.sql`` (applied out-of-band via the
-``supabase`` CLI — see ``decisions/0005-migration-generation.md``;
+``supabase`` CLI — see ``the project specification``;
 this module never runs DDL itself).
 
 Credentials come from ``SUPABASE_URL`` / ``SUPABASE_KEY`` env vars
@@ -80,7 +80,7 @@ class SupabaseDataStore:
             )
         from supabase import Client, ClientOptions, create_client  # local import: optional dep
 
-        # Module 60: seen live -- a request every so often hit
+        # seen live -- a request every so often hit
         # httpx.ReadError ("Resource temporarily unavailable") 500ing
         # otherwise-simple single-query admin routes (list_all_farmers,
         # not just the per-field loops). Root cause: Supabase/its load
@@ -134,19 +134,19 @@ class SupabaseDataStore:
         return self.get_farmer(farmer.id)  # type: ignore[return-value]
 
     def get_farmer_by_email(self, email: str) -> Farmer | None:
-        """Module 19. See sqlite_store.py's twin for the contract."""
+        """. See sqlite_store.py's twin for the contract."""
         res = self._client.table("farmers").select("*").eq("email", email).execute()
         rows = res.data
         return self._row_to_farmer(rows[0]) if rows else None
 
     def get_farmer_by_phone(self, phone: str) -> Farmer | None:
-        """Module 27. See sqlite_store.py's twin for the contract."""
+        """. See sqlite_store.py's twin for the contract."""
         res = self._client.table("farmers").select("*").eq("phone", phone).execute()
         rows = res.data
         return self._row_to_farmer(rows[0]) if rows else None
 
     def list_all_farmers(self, limit: int = 500) -> list[Farmer]:
-        """Module 19. Admin-only, unscoped -- see repository-interface.md."""
+        """. Admin-only, unscoped -- see repository-interface.md."""
         res = (
             self._client.table("farmers")
             .select("*")
@@ -157,7 +157,7 @@ class SupabaseDataStore:
         return [self._row_to_farmer(r) for r in res.data]
 
     def list_all_fields(self, limit: int = 1000) -> list[Field_]:
-        """Module 19. Admin-only, unscoped -- see repository-interface.md."""
+        """. Admin-only, unscoped -- see repository-interface.md."""
         res = (
             self._client.table("fields")
             .select("*")
@@ -168,7 +168,7 @@ class SupabaseDataStore:
         return [self._row_to_field(r) for r in res.data]
 
     def list_all_disease_risk_alerts(self, limit: int = 500) -> list[DiseaseRiskAlert]:
-        """Module 60. Admin-only, unscoped -- one query for the whole
+        """. Admin-only, unscoped -- one query for the whole
         system instead of routes/admin.py's old one-query-per-field loop."""
         res = (
             self._client.table("disease_risk_alerts")
@@ -180,7 +180,7 @@ class SupabaseDataStore:
         return [self._row_to_disease(r) for r in res.data]
 
     def list_all_advisories(self, limit: int = 500) -> list[Advisory]:
-        """Module 60. Admin-only, unscoped -- see list_all_disease_risk_alerts."""
+        """. Admin-only, unscoped -- see list_all_disease_risk_alerts."""
         res = (
             self._client.table("advisories")
             .select("*")
@@ -203,7 +203,7 @@ class SupabaseDataStore:
     def list_all_feedback_with_advisories(
         self, limit: int = 2000
     ) -> list[tuple[FeedbackEntry, Advisory]]:
-        """Module 19. Admin-only. No PostgREST cross-table join helper is
+        """. Admin-only. No PostgREST cross-table join helper is
         used here (keeps this store's PostgREST usage consistent with
         every other method); fetches feedback then advisories by id and
         joins client-side."""
@@ -228,7 +228,7 @@ class SupabaseDataStore:
         return pairs
 
     def delete_farmer(self, farmer_id: str) -> bool:
-        """Module 50, admin-only. Hard delete; cascades to fields/scans/
+        """, admin-only. Hard delete; cascades to fields/scans/
         advisories/feedback/bug_reports via each table's own FK (defined in
         migrations/postgres, applied out-of-band via the supabase CLI --
         this store never runs DDL itself)."""
@@ -269,7 +269,7 @@ class SupabaseDataStore:
         return self._row_to_field(rows[0]) if rows else None
 
     def get_field_by_id(self, field_id: str) -> Field_ | None:
-        """Module 50, admin-only, unscoped -- the admin dashboard knows a
+        """, admin-only, unscoped -- the admin dashboard knows a
         field's id but not always its owning farmer_id up front."""
         if not _is_uuid(field_id):
             return None
@@ -824,7 +824,7 @@ class SupabaseDataStore:
         return [self._row_to_bug_report(r) for r in res.data]
 
     def list_all_bug_reports(self, limit: int = 500) -> list[BugReport]:
-        """Module 50, admin-only, unscoped across every farmer."""
+        """, admin-only, unscoped across every farmer."""
         res = (
             self._client.table("bug_reports")
             .select("*")
@@ -835,14 +835,14 @@ class SupabaseDataStore:
         return [self._row_to_bug_report(r) for r in res.data]
 
     def get_bug_report_by_id(self, bug_report_id: str) -> BugReport | None:
-        """Module 50, admin-only, unscoped."""
+        """, admin-only, unscoped."""
         if not _is_uuid(bug_report_id):
             return None
         res = self._client.table("bug_reports").select("*").eq("id", bug_report_id).execute()
         return self._row_to_bug_report(res.data[0]) if res.data else None
 
     def update_bug_report_status(self, bug_report_id: str, status: str) -> BugReport | None:
-        """Module 50, admin-only. Returns the updated BugReport, or None if
+        """, admin-only. Returns the updated BugReport, or None if
         bug_report_id does not exist."""
         if not _is_uuid(bug_report_id):
             return None
@@ -857,7 +857,7 @@ class SupabaseDataStore:
         return self._row_to_bug_report(res.data[0])
 
     def delete_bug_report_by_id(self, bug_report_id: str) -> bool:
-        """Module 50, admin-only. Returns False if it did not exist."""
+        """, admin-only. Returns False if it did not exist."""
         if not _is_uuid(bug_report_id):
             return False
         res = self._client.table("bug_reports").delete().eq("id", bug_report_id).execute()
@@ -879,7 +879,7 @@ class SupabaseDataStore:
 
     # --- Audit log ---
     def save_audit_log_entry(self, entry: AuditLogEntry) -> AuditLogEntry:
-        """Module 50, admin-only. Insert-only -- audit rows are never
+        """, admin-only. Insert-only -- audit rows are never
         updated or deleted through this interface."""
         payload = {
             "id": entry.id,
@@ -898,7 +898,7 @@ class SupabaseDataStore:
         return entry
 
     def list_audit_log(self, limit: int = 200) -> list[AuditLogEntry]:
-        """Module 50, admin-only. Newest first."""
+        """, admin-only. Newest first."""
         res = (
             self._client.table("audit_log")
             .select("*")
@@ -974,7 +974,7 @@ class SupabaseDataStore:
             created_at=_parse_dt(row["created_at"]),
         )
 
-    # --- Chat sessions (Module 58, floating chatbot) ---
+    # --- Chat sessions ---
     def save_push_token(self, farmer_id: str, token: PushToken) -> PushToken:
         if not _is_uuid(farmer_id):
             raise NotFoundError(f"farmer {farmer_id} not found")
@@ -1123,7 +1123,7 @@ class SupabaseDataStore:
             return False
 
 
-# --- transient-connection retry (Module 39) --------------------------------
+# --- transient-connection retry --------------------------------
 # Found live: the API returned 500 "httpx.RemoteProtocolError: Server
 # disconnected" whenever Supabase had closed an idle keep-alive connection
 # the client then tried to reuse. That is a network hiccup, not a bug in the

@@ -1,7 +1,7 @@
--- Module 33: drop a leftover FK constraint from the reverted Module 26
+-- drop a leftover FK constraint from the reverted Supabase Auth migration
 -- (Supabase Auth) design. The live hosted Supabase project's `farmers`
 -- table still carried `farmers_id_fkey_auth_users` (farmers.id ->
--- auth.users.id), but decisions/0023-name-phone-otp-auth.md moved farmer
+-- auth.users.id), but schema moved farmer
 -- auth to self-owned Name+Phone+OTP: farmers now get a self-issued UUID
 -- with no corresponding auth.users row, so this constraint rejects every
 -- farmer insert made via SupabaseDataStore. Confirmed live during Module

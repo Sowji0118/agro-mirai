@@ -1,4 +1,4 @@
--- Module 50: admin dashboard v2 (Phase 1). Additive-only (hard rule 2):
+-- admin dashboard v2 (Phase 1). Additive-only (hard rule 2):
 -- a new "status" column on bug_reports (ALTER TABLE ADD COLUMN has no
 -- IF NOT EXISTS in SQLite, applied statement-by-statement and tolerated
 -- if already present -- same pattern as 002_auth_fields.sql) and a

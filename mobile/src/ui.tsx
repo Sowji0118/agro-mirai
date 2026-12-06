@@ -49,7 +49,7 @@ export function Input(props: TextInputProps) {
 }
 
 /**
- * A 6-box OTP input (Module 56) -- the single real TextInput still carries
+ * A 6-box OTP input -- the single real TextInput still carries
  * all the autofill plumbing (autoComplete="sms-otp", textContentType,
  * keyboardType) so manual typing, paste, and Android's SMS autofill all
  * still work exactly as before; it's just rendered invisibly on top of the

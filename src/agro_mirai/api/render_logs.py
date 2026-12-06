@@ -1,4 +1,4 @@
-"""Render REST API client for the admin OTP-lookup backup path (Module 57).
+"""Render REST API client for the admin OTP-lookup backup path.
 
 Reads the ``otp_issued`` log line auth_v2.py writes on every OTP send,
 straight out of Render's own log stream -- no new storage, no OTP ever

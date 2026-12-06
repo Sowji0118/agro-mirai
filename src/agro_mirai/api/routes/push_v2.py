@@ -1,5 +1,5 @@
 """``/v2/push-tokens`` -- registers a farmer's device for Android push
-notifications (Module 59). Same session-auth pattern as every other
+notifications. Same session-auth pattern as every other
 ``/v2`` route; the actual push send lives in ``api/push_client.py``,
 triggered from value_endpoints.py (fresh high/severe scan result) and
 ``tools/push_sweep.py`` (periodic background check, run by the same

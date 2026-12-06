@@ -1,5 +1,5 @@
-// AGRO MIRAI Admin Dashboard — Module 54
-// Tailwind CSS + Alpine.js SPA. All /v2/admin/* endpoints unchanged.
+// AGRO MIRAI Admin Dashboard
+// Tailwind CSS + Alpine.js SPA for /v2/admin/* endpoints.
 
 // ── Shared helpers ──────────────────────────────────────────────────────────
 

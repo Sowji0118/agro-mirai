@@ -1,13 +1,13 @@
 """Pre-check for leaf-disease photos: is this plausibly a plant photo at all?
 
-Why this exists (Module 39, found live): the disease CNN is a closed-set
+Why this exists: the disease CNN is a closed-set
 classifier over PlantVillage's 38 classes. Given a photo of a bed sheet it
 still answered "Tomato: Early blight, severe, confidence 100%" -- softmax
 confidence is not evidence that the input is a leaf. So before the photo
 reaches the CNN we require a minimum share of plant-coloured pixels (green /
 yellow-green foliage, plus brown-yellow lesion tones *next to* green). It only
 needs Pillow + numpy, so it stays in the main API process (torch is kept out
-of it, decisions/0019).
+of it, the project specification).
 
 This is a coarse colour + texture test: it rejects white sheets, walls, skin,
 screens, sky, floors, and flat/solid green images (a green screen has no leaf

@@ -1,4 +1,4 @@
-"""Common adapter interface for external data sources (Module 03).
+"""Common adapter interface for external data sources.
 
 Every external data source AGRO MIRAI consumes — weather, soil, NDVI —
 is wrapped in an :class:`Adapter`. Downstream modules (05+) depend on
@@ -7,15 +7,15 @@ this shared shape, **never** on a raw ``requests`` call or the
 outputs schema-conformant.
 
 An adapter's :meth:`Adapter.fetch` takes a :class:`FieldInput` (a
-Field-shaped value; lat/long at minimum, per ``specs/core/schema.yaml``
+Field-shaped value; lat/long at minimum, per ``the project specification``
 ``Field``) and returns a list of dicts, each conforming exactly to one
 entity in ``schema.yaml`` (``WeatherReading`` / ``SoilSample`` /
 ``NDVIReading``). Field names, types, units and the timestamp format all
-follow ``docs/conventions.md`` — not per-adapter judgement.
+follow ``the project specification`` — not per-adapter judgement.
 
 Failures are typed (:class:`AcquisitionError` and subclasses), never a
 silent empty list. The one deliberate exception to "fail loudly" is the
-NDVI adapter's live→cache fallback (CLAUDE.md hard rule #4), which is a
+NDVI adapter's live→cache fallback, which is a
 *successful* result served from a different path, not a failure.
 """
 import abc
@@ -32,7 +32,7 @@ from typing import Any
 class FieldInput:
     """The minimal slice of a ``Field`` an adapter needs.
 
-    Mirrors ``specs/core/schema.yaml`` ``Field``: latitude/longitude are
+ Mirrors ``the project specification`` ``Field``: latitude/longitude are
     required (WGS84 decimal degrees); ``field_id`` is optional but, when
     present, is used to stamp ``field_id`` on returned records and as the
     primary NDVI cache key.
@@ -97,13 +97,13 @@ class Adapter(abc.ABC):
 
         Raises :class:`AcquisitionError` (or a subclass) on failure; the
         NDVI adapter is the sole exception, falling back to a local cache
-        rather than raising (CLAUDE.md hard rule #4).
+ rather than raising.
         """
         raise NotImplementedError
 
 
 # --------------------------------------------------------------------------
-# Shared helpers (id + timestamp conventions, docs/conventions.md §1, §2)
+# Shared helpers (id + timestamp conventions, the project specification §1, §2)
 # --------------------------------------------------------------------------
 def new_id() -> str:
     """A fresh UUIDv4 string in the canonical hyphenated form."""
@@ -120,7 +120,7 @@ def iso_from_date(date_str: str) -> str:
 
     Open-Meteo's daily arrays and archive endpoint are date-granular; we
     anchor them at 00:00:00Z so the value is a valid ``timestamp`` per
-    ``docs/conventions.md`` §2.
+ ``the project specification`` §2.
     """
     datetime.strptime(date_str, "%Y-%m-%d")  # validate
     return f"{date_str}T00:00:00Z"

@@ -1,16 +1,12 @@
-"""CNN leaf-disease service on ONNX Runtime (Module 40).
+"""CNN leaf-disease inference microservice using ONNX Runtime.
 
-Same HTTP contract as ``services/cnn-inference`` (``POST /predict`` with an
-``image`` file + ``field_id``; ``GET /health``), but the MobileNetV2 was
-exported to ONNX so inference needs onnxruntime + numpy + Pillow instead of
-torch. That keeps it inside Render's free 512 MB tier, where the torch build
-cannot run. The export was verified against the torch model: identical class
-and probabilities (max difference < 1e-5) on every sample photo.
+Exposes ``POST /predict`` (multipart ``image`` + ``field_id``) and ``GET /health``
+using an exported MobileNetV2 ONNX graph so inference runs comfortably within
+Render's 512 MB memory limit.
 
 If ``CNN_SERVICE_TOKEN`` is set, callers must send it as ``X-Service-Token``.
-The alert-building rules (risk level, action, window) are the project's own
-(``agro_mirai.models.disease_cnn_labels`` / ``disease_risk_scoring``), shared
-with the torch model so both paths answer identically.
+Alert formatting reuses ``agro_mirai.models.disease_cnn_labels`` and
+``disease_risk_scoring``.
 """
 from __future__ import annotations
 
@@ -29,9 +25,8 @@ _HERE = Path(__file__).resolve().parent
 MODEL_PATH = Path(os.environ.get("CNN_ONNX_PATH") or _HERE / "model" / "disease_cnn_mobilenetv2.onnx")
 CLASS_NAMES_PATH = Path(os.environ.get("CNN_CLASS_NAMES_PATH") or _HERE / "model" / "disease_cnn_class_names.json")
 
-# Fitted on a held-out slice of real-world-style photos (tools/calibrate_disease_cnn.py) so
-# the confidence we report roughly matches how often the model is right. Optional file:
-# without it the temperature is 1.0 and confidences are the raw softmax.
+# Temperature scaling fitted on field-photo validation samples so reported
+# confidence aligns with observed accuracy. Falls back to 1.0 if missing.
 CALIBRATION_PATH = Path(os.environ.get("CNN_CALIBRATION_PATH") or _HERE / "model" / "disease_cnn_calibration.json")
 
 

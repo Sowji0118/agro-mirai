@@ -1,7 +1,7 @@
 """JSON error envelope for the API layer.
 
 Every 400/401/404/422/500 response uses the ``ErrorEnvelope`` shape from
-``specs/core/openapi.yaml``: ``{"error": {"code", "message", "details"}}``.
+``the project specification``: ``{"error": {"code", "message", "details"}}``.
 Flask's default HTML error pages are never returned.
 """
 from flask import Flask, jsonify

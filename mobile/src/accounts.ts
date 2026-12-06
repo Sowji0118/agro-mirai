@@ -7,7 +7,7 @@ const ACCOUNTS_KEY = 'agro:v2:accounts';
 const ACTIVE_KEY = 'agro:v2:activeAccountId';
 export const MAX_ACCOUNTS = 5;
 
-// Module 56 fix: a request already in flight when a farmer finishes signing
+// Grace window: a request already in flight when a farmer finishes signing
 // in (fired with the previous/no account's token, or racing the new token
 // just being written) can land its 401 a moment *after* login already
 // succeeded, forcing the app's sign-out handler (App.tsx's goAuth) to fire

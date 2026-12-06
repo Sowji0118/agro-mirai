@@ -2,7 +2,7 @@
 (``/v1``, shared-``API_KEY`` auth — see ``routes/value_v2.py`` for the
 session-authenticated ``/v2`` copy).
 
-Module 23: handler body moved to ``value_endpoints.submit_feedback`` so
+handler body moved to ``value_endpoints.submit_feedback`` so
 ``/v1`` and ``/v2`` share one implementation.
 """
 from flask import Blueprint, current_app, g, jsonify, request

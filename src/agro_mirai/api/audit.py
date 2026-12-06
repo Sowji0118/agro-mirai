@@ -1,6 +1,6 @@
 """Shared audit-logging helper for every /v2/admin write route (Module
 50). One place writes audit_log rows so no route can forget to; see
-decisions/0017-multi-tenant-v2.md (superseded in part by this module's
+the project specification (superseded in part by this module's
 own ADR) for why this dashboard is no longer read-only-only.
 """
 import dataclasses

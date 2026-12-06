@@ -70,7 +70,7 @@ def llm_recommend_crop(features: FeatureVector, top_k: int = 3) -> CropRecommend
     try:
         recommended_crop = str(data["recommended_crop"]).strip().lower()
         if recommended_crop not in known_crops:
-            # schema's recommended_crop is an enum (specs/core/schema.yaml) -- an
+ # schema's recommended_crop is an enum -- an
             # LLM reply naming a crop outside our known 22 can't be returned as-is.
             raise ValueError(f"recommended_crop {recommended_crop!r} is not a known crop_type")
         confidence = float(data["confidence"])

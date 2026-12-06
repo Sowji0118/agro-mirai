@@ -41,7 +41,7 @@ data/cache/
 *.sqlite3
 *.db
 
-# Module 16 — Supabase backup dumps (data, never committed)
+# Supabase backup dumps (data, never committed)
 /backups/
 
 # IDE / OS
@@ -66,12 +66,11 @@ AGRO_MIRAI_DEMO/demo.db
 AGRO_MIRAI_DEMO/**/__pycache__/
 AGRO_MIRAI_DEMO.zip
 
-# Module 40: the one ONNX model that is deployed (services/cnn-onnx, ADR 0025)
+# Deployed ONNX and tabular model artifacts
 !services/cnn-onnx/model/*.onnx
 !services/tabular-ml/model/*.joblib
 *.local.txt
 .superpowers/
-Claude outputs/
 HANDOVER_STATUS_*.md
 .gradle/
 *.apk

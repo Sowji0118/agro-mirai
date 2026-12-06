@@ -1,7 +1,7 @@
-"""``/v2/chat`` — the floating chatbot assistant (Module 58): a farmer
+"""``/v2/chat`` — the floating chatbot assistant: a farmer
 types a message and gets a reply grounded in their own real field/
 advisory data, same grounding pattern as
-``voice_client.answer_farmer_question`` (Module 30), but text-only and via
+``voice_client.answer_farmer_question``, but text-only and via
 the OpenRouter/Groq text cascade (``text_chat_client.py``) instead of
 Gemini/voice. Session-authenticated like every other ``/v2`` route.
 
@@ -195,7 +195,7 @@ def post_chat():
     cards = _grounded_cards(store, g.farmer_id, message)
 
     if reply is None:
-        # Module 58, user-directed: degrade to a deterministic, already-
+        # , user-directed: degrade to a deterministic, already-
         # saved-advisory answer rather than a bare 503 -- the farmer still
         # gets something useful even with both LLM providers exhausted.
         _log.warning("chat cascade exhausted for farmer=%s, using rule-based fallback", g.farmer_id)

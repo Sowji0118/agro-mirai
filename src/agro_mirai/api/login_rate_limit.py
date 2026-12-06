@@ -1,10 +1,10 @@
 """A dedicated Flask-Limiter instance for ``/v2/auth/request-otp`` only
-(Module 27; module kept at this filename to avoid an unrelated import
+(; module kept at this filename to avoid an unrelated import
 churn across the codebase — the limiter itself is OTP-specific, not
 login-specific, see ``otp_request_limiter``'s use in ``routes/auth_v2.py``).
 
 Kept separate from the general per-API-key limiter in ``app.py``
-(Module 16) because Flask-Limiter's ``.limit()`` decorator must be
+ because Flask-Limiter's ``.limit()`` decorator must be
 applied to the view function *before* it is registered on a Flask app
 (decorating an already-registered ``app.view_functions[...]`` entry
 afterward is a documented no-op in this version) — so the decorator has

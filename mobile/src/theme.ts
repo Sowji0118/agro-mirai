@@ -1,5 +1,5 @@
 // Deliberately plain: white background, one green accent, system font, thin
-// borders, no gradients/shadows/custom fonts. (Module 39 minimal UI pass.)
+// borders, no gradients/shadows/custom fonts.
 export const C = {
   bg: '#FFFFFF',
   surface: '#F5F6F3',

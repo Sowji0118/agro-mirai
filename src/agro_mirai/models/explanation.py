@@ -1,6 +1,6 @@
-"""``Explanation`` — the uniform output shape Module 10 consumes from
+"""``Explanation`` — the uniform output shape consumes from
 ``ExplanationService``, regardless of which model produced the
-underlying advisory. See ``decisions/0010-explainability.md`` for the
+underlying advisory. See ``the project specification`` for the
 SHAP-vs-rule-attribution split and the full field-by-field rationale.
 """
 from dataclasses import dataclass
@@ -26,13 +26,13 @@ class Explanation:
     top_contributions: list[FeatureContribution]
     summary_en: str
     summary_kn: str | None = None
-    #: Module 25, additive: a translation into any V1_LANGUAGES target
+    #: , additive: a translation into any V1_LANGUAGES target
     #: (not just Kannada), paired with the language it's actually in.
     #: summary_kn above is frozen at its existing en->kn meaning per the
     #: additive-only contract rule — this is the general-purpose sibling,
     #: not a replacement. Neither field is currently exposed via any API
     #: response (Explanation is internal-only — Advisory.body concatenates
-    #: summary_en per ADR 0011); real end-user audio localization for
+    #: summary_en per design spec); real end-user audio localization for
     #: te/hi already flows through GET /v2/advisories/{id}/audio's
     #: generic translate-then-synthesize path (voice_client.py), which
     #: needed no changes beyond V1_LANGUAGES widening.

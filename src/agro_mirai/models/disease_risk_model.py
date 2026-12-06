@@ -1,11 +1,11 @@
 """``DiseaseRiskModel`` — environmental threshold scoring, wrapped.
 
-Wraps ``disease_risk_scoring.score_disease_risk`` so callers (Module 09)
+Wraps ``disease_risk_scoring.score_disease_risk`` so callers
 never touch the scoring internals directly and call this the same way
 they call ``CropRecommendationModel``/``IrrigationPredictionModel``:
 ``predict(FeatureVector) -> DiseaseRiskAlert``. Unlike Modules 06/07,
 there is no trained artifact to load — see
-``decisions/0009-disease-risk-model.md`` for why this module is
+``the project specification`` for why this module is
 rule-based rather than a trained classifier or image CNN.
 
 Demo boost: when ``DISEASE_DEMO_BOOST=1`` (set in Render env vars),

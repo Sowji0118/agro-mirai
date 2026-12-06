@@ -1,8 +1,8 @@
-"""HTTP client for Google's Gemini API (Module 30, candidate (a)): the
+"""HTTP client for Google's Gemini API): the
 one new integration surface identified in the voice-AI research — a free-tier
 LLM call that grounds a farmer's spoken question in their own real
 DecisionEngine/DataStore data, sitting between the existing AI4Bharat STT
-and TTS paths (Module 12/21/23) rather than replacing either.
+and TTS paths rather than replacing either.
 
 Mirrors ``cnn_client.py``'s never-raise contract: ``ask_gemini`` returns
 ``None`` on any unavailability (unset ``GEMINI_API_KEY``, unreachable,
@@ -13,9 +13,9 @@ this project already follows (never a bare 500).
 
 Uses ``requests`` against Gemini's plain REST endpoint (no
 ``google-generativeai`` SDK dependency), same as ``cnn_client.py``/
-Module 03's acquisition adapters. Model is Flash-tier — the only tier
+acquisition adapters. Model is Flash-tier — the only tier
 covered by Gemini's free (no-card) quota as of this module's research
-(decisions/0024-realtime-voice-ai-research.md).
+.
 
 ``ask_gemini_vision``/``ask_gemini_structured`` (AI cascade restructure,
 scratch/restructure-plan.md) are additions for the new disease/advisory/

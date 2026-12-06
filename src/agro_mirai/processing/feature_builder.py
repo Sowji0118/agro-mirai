@@ -1,6 +1,6 @@
 """``FeatureBuilder`` — turns raw readings into a ``FeatureVector``.
 
-Implements exactly what ``specs/core/features.md`` documents, field for
+Implements exactly what ``the project specification`` documents, field for
 field. Pure function of its inputs: a ``Field_`` plus plain lists of
 ``WeatherReading``/``SoilSample``/``NDVIReading`` (already fetched by the
 caller via ``DataStore`` — this module never touches the store or the
@@ -66,14 +66,14 @@ class FeatureVector:
     #: fallback moisture value (SoilGrids never returns moisture at all),
     #: which this single flag cannot represent correctly.
     soil_source: str | None = None
-    #: Module 34 follow-up 3: which source backed soil_ph/nitrogen/
+    #: which source backed soil_ph/nitrogen/
     #: phosphorus/potassium/organic_carbon — a real SoilSample.source
     #: ("soilgrids"/"lab_report"/"manual"), or "soil_type_fallback" when
     #: SoilGrids returned a no-data pixel and Field.soil_type's typical-
     #: values table was used instead. None when soil_data_available is
     #: False.
     soil_chemistry_source: str | None = None
-    #: Module 34 follow-up 3: which source backed soil_moisture_pct
+    #: which source backed soil_moisture_pct
     #: specifically — a real SoilSample.source when moisture_pct was
     #: actually measured (lab_report/manual; SoilGrids itself never
     #: populates this), or "soil_type_fallback" when Field.soil_type's
@@ -91,7 +91,7 @@ class FeatureVector:
     season: str | None = None
     days_since_sowing: int | None = None
 
-    # Module 17 additions (additive-only, specs/core/features.md):
+    # additions (additive-only, the project specification):
     # ET0/water-balance inputs the irrigation model needs that weren't
     # previously exposed on the vector.
     temp_c_min_7d: float | None = None
@@ -101,7 +101,7 @@ class FeatureVector:
     longitude: float | None = None
     soil_type: str | None = None
 
-    # Module 43: forecast + daily series (additive). The forecast used to be
+    # forecast + daily series (additive). The forecast used to be
     # stored and never read.
     rain_forecast_mm_3d: float | None = None
     rain_forecast_mm_7d: float | None = None
@@ -132,8 +132,7 @@ class FeatureBuilder:
             raise ValueError(
                 f"FeatureBuilder requires at least one WeatherReading with "
                 f"observed_at <= as_of ({as_of.isoformat()}) for field "
-                f"{field.id!r}; weather is asserted always-available "
-                f"per Module 03 acquisition design"
+                f"{field.id!r}."
             )
 
         weather_windows: dict[int, tuple[float, float | None, float | None]] = {}
@@ -227,7 +226,7 @@ def _temp_min_max_window(
 ) -> tuple[float | None, float | None]:
     """Mean of per-reading ``temp_min_c``/``temp_max_c`` over the window.
 
-    Module 17 addition: the Hargreaves-Samani ET0 formula needs a daily
+    addition: the Hargreaves-Samani ET0 formula needs a daily
     Tmin/Tmax, which the original weather aggregates (mean-only) didn't
     expose. ``temp_min_c``/``temp_max_c`` are optional per-reading
     (unlike required ``temp_c``), so a reading missing either is skipped
@@ -279,7 +278,7 @@ def _soil_features(
     moisture = latest.moisture_pct
     moisture_source = latest.source if moisture is not None else None
 
-    # Module 34 follow-up 2: the real SoilGrids-sourced sample is a
+    # the real SoilGrids-sourced sample is a
     # genuine "no-data pixel" (SoilGrids had nothing for this exact
     # location — see soilgrids.py's docstring) when ph/N/P/K all came
     # back None. Field.soil_type (the farmer-confirmable label) is the
@@ -295,7 +294,7 @@ def _soil_features(
             organic_carbon = typical.get("organic_carbon_pct", organic_carbon)
             chemistry_source = "soil_type_fallback"
     elif p is None or k is None or n is None or ph is None:
-        # Module 39: the common REAL case. SoilGrids returns pH / N / organic
+        # the common REAL case. SoilGrids returns pH / N / organic
         # carbon but never phosphorus or potassium, so the "all four missing"
         # rule above never fired and the crop model then refused to run
         # (a fresh field's /recommendation failed). Fill only the specific
@@ -309,7 +308,7 @@ def _soil_features(
             k = typical["potassium_mg_per_kg"] if k is None else k
             chemistry_source = f"{latest.source}+soil_type_fallback"
 
-    # Module 34 follow-up 3: unlike chemistry, SoilGrids NEVER returns
+    # unlike chemistry, SoilGrids NEVER returns
     # moisture at all — this is the common case, not a no-data edge case.
     # Falls back independently of chemistry, so the common real-world mix
     # (real SoilGrids ph/N/P/K, fallback moisture) is represented

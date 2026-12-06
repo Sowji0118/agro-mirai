@@ -1,17 +1,17 @@
 """Regional-suitability sanity layer for `CropRecommendationModel`.
 
 This is deliberately NOT a retrain and NOT a hard override — see
-`decisions/0016-regional-crop-suitability.md` for the full reasoning and
+`the project specification` for the full reasoning and
 why a retrain wasn't viable within this module's scope. It is a small,
 explicitly-sourced honesty check: `CropRecommendationModel` is trained
 purely on the generic Kaggle `atharvaingle/crop-recommendation-dataset`
 (N/P/K/temp/humidity/pH/rainfall, 22 global crop classes) and has no
 grounding in what is actually grown at meaningful scale in Bellary
 (Ballari) district, Karnataka — the region this project's field fixtures
-(`farm-001`, `farm-002`) and its single-farmer deployment (ADR 0003) are
+(`farm-001`, `farm-002`) and its single-farmer deployment are
 both scoped to.
 
-`BELLARY_REGIONAL_CROPS` is the subset of `specs/core/enums.md`'s
+`BELLARY_REGIONAL_CROPS` is the subset of `the project specification`'s
 `crop_type` enum that real, cited sources confirm is grown at meaningful
 scale in Bellary/Ballari district. It is intersected against the
 22-label enum, not built from general knowledge — most crops genuinely

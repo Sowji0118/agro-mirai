@@ -1,6 +1,6 @@
--- Module 50: admin dashboard v2 (Phase 1). Additive-only (hard rule 2).
+-- admin dashboard v2 (Phase 1). Additive-only (hard rule 2).
 -- Mirrors migrations/postgres/010_admin_write_actions.sql -- see that
--- file and decisions/0030-admin-write-actions.md for the full reasoning.
+-- file and schema for the full reasoning.
 ALTER TABLE "bug_reports" ADD COLUMN IF NOT EXISTS "status" text NOT NULL DEFAULT 'open';
 
 CREATE TABLE IF NOT EXISTS "audit_log" (

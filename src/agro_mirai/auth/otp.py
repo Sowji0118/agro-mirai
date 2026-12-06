@@ -1,11 +1,11 @@
-"""One-time-password auth (Module 27).
+"""One-time-password auth.
 
-Replaces Module 19's bcrypt+email/password `/v2` auth (and the
-short-lived Module 26 Supabase Auth migration, reverted) with the
+Replaces bcrypt+email/password `/v2` auth (and the
+short-lived Supabase Auth migration, reverted) with the
 simplest thing that works for a farmer with a phone and no email: enter
 name + phone, get a 6-digit OTP, enter it back to log in.
 
-Module 56: real delivery is now wired up via `agro_mirai.auth.otp_providers`
+real delivery is now wired up via `agro_mirai.auth.otp_providers`
 (`OtpSender` + `build_otp_sender`, selected by `OTP_PROVIDER`) -- this
 module only generates, stores, and verifies the code; it has no opinion
 on how the code reaches the farmer. `OtpStore.issue`'s optional `code`

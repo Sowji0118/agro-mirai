@@ -1,4 +1,4 @@
-"""Upload validation for ``POST /v2/stt`` (Module 23).
+"""Upload validation for ``POST /v2/stt``.
 
 Mirrors ``image_validation.py``'s real-content-sniffing approach rather
 than trusting the client's filename/Content-Type — checks the file's
@@ -8,7 +8,7 @@ weaker than ``image_validation.py``'s full Pillow decode-and-verify (no
 equivalent lightweight, dependency-free audio-decoding library is already
 in this project's stack, and adding one — e.g. ``pydub``/``ffmpeg-python``
 — to the main API process would cut against the Render-free-tier /
-no-heavy-deps-in-the-main-process constraint decisions/0019 sets out for
+no-heavy-deps-in-the-main-process constraint the project specification sets out for
 exactly this reason); a magic-byte check catches "this isn't audio at
 all," not "this WAV is truncated/corrupt mid-stream" — an honest,
 documented gap, not a silent one.
@@ -30,7 +30,7 @@ def _looks_like_audio(data: bytes) -> bool:
     if len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0:
         return True  # MP3 without ID3 — MPEG frame sync bits (also ADTS AAC)
     if len(data) >= 12 and data[4:8] == b"ftyp":
-        # Module 39: MP4/M4A (AAC). expo-audio on Android cannot record WAV or
+        # MP4/M4A (AAC). expo-audio on Android cannot record WAV or
         # OGG at all -- MPEG-4/AAC is its native format -- so without this the
         # mobile app's "ask by voice" was rejected 400 before reaching STT.
         # services/voice transcodes it to WAV with ffmpeg before decoding.

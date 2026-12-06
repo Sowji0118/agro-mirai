@@ -9,7 +9,7 @@ instead of "generic fungal risk".
 This says conditions *favour* a disease, not that it is present. The bands
 are typical textbook infection conditions gathered from general agronomy
 sources, approximate and not fitted to this project's data (see
-decisions/0028). Crops not listed here keep the generic score.
+the project specification). Crops not listed here keep the generic score.
 """
 from dataclasses import dataclass
 

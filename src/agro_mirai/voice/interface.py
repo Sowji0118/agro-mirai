@@ -1,5 +1,5 @@
 """``VoiceService`` — the voice/translation interface, per
-``specs/core/voice-interface.md``.
+``the project specification``.
 
 Every module that needs translation, speech-to-text, or text-to-speech
 depends on this ``Protocol``, never on a specific vendor SDK. Both
@@ -9,13 +9,13 @@ runs the same assertions against both.
 """
 from typing import Protocol, runtime_checkable
 
-#: v1 scope — see specs/core/voice-interface.md "Supported language set
+#: v1 scope — "Supported language set
 #: for v1". Adapters may support a subset of this; they must not support
 #: more than the full enums.md language_code list. Widened from {en, kn}
-#: to {en, kn, te, hi} in Module 25 — every one of translation/STT/TTS
+#: to {en, kn, te, hi} in — every one of translation/STT/TTS
 #: was individually verified against the real AI4Bharat model cards
 #: before this widened, not assumed; see
-#: decisions/0021-language-expansion-te-hi.md for the evidence and the
+#: the project specification for the evidence and the
 #: one real per-language TTS-backend asymmetry it documents (kn/te use
 #: ai4bharat/vits_rasa_13, en/hi use Piper — vits_rasa_13 has no Hindi
 #: voice, Piper has no Kannada/Telugu voice).

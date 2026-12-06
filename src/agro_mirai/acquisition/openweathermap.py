@@ -1,13 +1,13 @@
 """Weather adapter — OpenWeatherMap (fallback source, requires an API key).
 
 Maps OpenWeatherMap's "One Call" current+daily response to
-``WeatherReading`` records (``specs/core/schema.yaml``), matching
+``WeatherReading`` records (``the project specification``), matching
 ``open_meteo.py``'s shape exactly so callers can treat the two adapters
 interchangeably.
 
 Why this exists: Open-Meteo (``open_meteo.py``) is the primary weather
 source — free, no key, already proven live — per
-``decisions/0025-acquisition-wiring-and-fallback-sources.md``. This
+``the project specification``. This
 adapter is a genuine fallback, tried only when Open-Meteo fails, using a
 real OpenWeatherMap API key (``OPENWEATHER_API_KEY`` env var, never
 hardcoded — mirrors the ``EE_SERVICE_ACCOUNT_KEY`` convention in

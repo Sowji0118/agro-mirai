@@ -2,13 +2,13 @@
 ``risk_level``, and flags which of the 22 ``crop_type`` labels the trained
 CNN was actually trained to recognize.
 
-See ``decisions/0018-disease-cnn.md`` for the full training/dataset
+See ``the project specification`` for the full training/dataset
 writeup. The CNN has no ground-truth severity data for each disease, so
 ``risk_level`` is derived heuristically from the predicted class (healthy
 vs. not) and the model's own softmax confidence — documented here rather
-than invented silently, same honesty standard as ADR 0009/0016.
+than invented silently, same honesty standard as design spec/0016.
 """
-# The 4 of AGRO MIRAI's 22 `crop_type` enum values (specs/core/enums.md)
+# The 4 of AGRO MIRAI's 22 `crop_type` enum values
 # that the trained PlantVillage classes actually cover. The other 34
 # PlantVillage classes (pepper, potato, tomato, blueberry, cherry, peach,
 # raspberry, soybean, squash, strawberry) do not map to any crop_type
@@ -49,7 +49,7 @@ def risk_level_for(raw_class: str, confidence: float) -> str:
     floored at ``moderate`` regardless of confidence — a low-confidence
     disease call still deserves a look, since under-alerting on a real
     disease is worse than an unnecessary scouting trip (same asymmetry
-    ADR 0009's threshold table encodes for the rule-based path).
+    design spec threshold table encodes for the rule-based path).
     """
     _, _, is_healthy = parse_class_name(raw_class)
     if is_healthy:

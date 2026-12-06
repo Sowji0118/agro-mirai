@@ -1,21 +1,21 @@
-"""``/v2/auth`` — Name+Phone+OTP auth (Module 27).
+"""``/v2/auth`` — Name+Phone+OTP auth.
 
-Replaces Module 19's email+password auth (and the reverted Module 26
+Replaces email+password auth (and the reverted
 Supabase Auth migration) with the simplest thing that works for a
 farmer identified only by name and phone: ``POST /request-otp`` finds-
 or-creates the farmer by phone and generates a 6-digit code, delivered
-by whichever ``OtpSender`` ``OTP_PROVIDER`` selects (Module 56 —
+by whichever ``OtpSender`` ``OTP_PROVIDER`` selects (—
 ``agro_mirai.auth.otp_providers``; ``log`` for local dev, ``test`` for a
 whitelisted demo/evaluator number, ``sms_gateway`` for a real SMS, see
-``docs/SMS_OTP_SETUP.md``); ``POST /verify-otp`` checks that
+``the project specification``); ``POST /verify-otp`` checks that
 code and, on success, issues the same signed Flask session
 (``agro_mirai.api.session_auth.issue_session``) every other ``/v2``
-route already expects. ``POST /logout`` is unchanged from Module 19.
+route already expects. ``POST /logout`` is unchanged from .
 
 The admin-account email+password login path
 (``agro_mirai.api.routes.admin_ui``) is untouched — admin accounts stay
 provisioned out-of-band with a real password, per
-``MANUAL_TEST_GUIDE.md``'s step 8.
+``manual setup``'s step 8.
 """
 import logging
 import re
@@ -171,7 +171,7 @@ def request_otp():
         raise ApiError(429, "RATE_LIMIT_EXCEEDED", "Please wait a few seconds before asking for another code") from None
 
     # Grep-friendly backup path for the admin dashboard's OTP lookup
-    # (Module 57) — reads this straight out of Render's own logs, no new
+    # — reads this straight out of Render's own logs, no new
     # storage. Nothing beyond phone + otp + timestamp on this line.
     logger.info(
         "otp_issued phone=%s otp=%s ts=%s",
@@ -183,7 +183,7 @@ def request_otp():
     except OtpSendError:
         raise ApiError(502, "OTP_SEND_FAILED", "Couldn't send the code, try again") from None
 
-    # Additive field (ADR 0017/0023's additive-only rule): lets the client
+    # Additive field (design spec/0023's additive-only rule): lets the client
     # route a first-time phone to a short profile-completion step after OTP
     # verification, and a returning phone straight to the dashboard, without
     # a second round trip to guess which case it is.

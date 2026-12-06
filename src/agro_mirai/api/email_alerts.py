@@ -1,4 +1,4 @@
-"""Email alerts for the team (Module 60) -- currently just the API
+"""Email alerts for the team -- currently just the API
 quota-near-limit warning (tools/quota_alert_sweep.py), kept generic
 enough to reuse for any future "something needs a human" case.
 

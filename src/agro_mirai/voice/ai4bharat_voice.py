@@ -1,26 +1,26 @@
 """``AI4BharatVoiceService`` — the live v1 ``VoiceService`` implementation.
 
-Per ``specs/core/voice-interface.md``, backed by three AI4Bharat models,
+Per ``the project specification``, backed by three AI4Bharat models,
 none of which match the module prompt's original per-capability pick
 1:1 — each substitution is forced by a real gap, documented here and in
-``docs/architecture.md``:
+``the project specification``:
 
 - **Translation** — IndicTrans2 distilled 200M
   (``ai4bharat/indictrans2-en-indic-dist-200M`` for en->indic,
   ``ai4bharat/indictrans2-indic-en-dist-200M`` for indic->en). As specced;
-  covers all four v1 languages (Module 25 confirmed ``hin_Deva``/
+  covers all four v1 languages (confirmed ``hin_Deva``/
   ``tel_Telu`` FLORES-200 tags against the model card).
 - **Speech-to-text** — ``ai4bharat/indic-conformer-600m-multilingual``
   for `kn`/`te`/`hi` (IndicWav2Vec, the originally-named backend, has no
   Kannada checkpoint; IndicConformer is AI4Bharat's current multilingual
   ASR line and covers all three — confirmed against its 22-language model
-  card in Module 25) and ``openai/whisper-tiny.en`` for `en` (AI4Bharat's
+  card in ) and ``openai/whisper-tiny.en`` for `en` (AI4Bharat's
   ASR line is Indian-languages-only by design; it ships no English model
   at all, so there is no AI4Bharat option to substitute in — this is the
   one non-AI4Bharat component in the adapter).
 - **Text-to-speech** — a real per-language backend split, not one model
-  for all four (Module 25 verified this against both model cards before
-  wiring it — see decisions/0021-language-expansion-te-hi.md):
+  for all four (verified this against both model cards before
+  wiring it — ):
   Piper for `en`/`hi` (``en_US-lessac-medium`` /
   ``hi_IN-rohan-medium`` — Piper's published voice set has a Hindi voice
   but no Kannada/Telugu one) and ``ai4bharat/vits_rasa_13`` for `kn`/`te`
@@ -60,8 +60,8 @@ _VITS_SPEAKER_ID = {"kn": 8, "te": 19}
 _VITS_STYLE_ID_BOOK = 3
 
 #: Piper voice file, per language, relative to model_dir/piper/. Hindi
-#: was added in Module 25 (rhasspy/piper-voices ships hi_IN-rohan-medium;
-#: see decisions/0021-language-expansion-te-hi.md).
+#: was added in (rhasspy/piper-voices ships hi_IN-rohan-medium;
+#: ).
 _PIPER_VOICE_PATH = {
     "en": Path("en") / "en_US" / "lessac" / "medium" / "en_US-lessac-medium.onnx",
     "hi": Path("hi") / "hi_IN" / "rohan" / "medium" / "hi_IN-rohan-medium.onnx",
@@ -195,7 +195,7 @@ class AI4BharatVoiceService:
         return wav, sr
 
     def _transcribe_indic(self, audio_bytes: bytes, lang: str) -> str:
-        """IndicConformer is genuinely multilingual (Module 25 confirmed
+        """IndicConformer is genuinely multilingual (confirmed
         `kn`/`te`/`hi` against its 22-language model card) and takes the
         language code as a plain call argument — no per-language model
         loading needed, unlike TTS's real backend split."""
@@ -228,7 +228,7 @@ class AI4BharatVoiceService:
         return result["text"].strip()
 
     def _identify_language(self, audio_bytes: bytes) -> str:
-        """4-way acoustic language ID (Module 25: widened from en-vs-kn)
+        """4-way acoustic language ID
         using whisper-tiny's own language-detection mechanism (its first
         decoder step scores every Whisper-supported language as a token),
         restricted to just the v1 tokens instead of Whisper's full
@@ -246,7 +246,7 @@ class AI4BharatVoiceService:
         its own for Kannada specifically (observed misclassifying
         synthetic Kannada TTS audio as Sinhala in testing) — restricting
         the comparison to only the languages this project actually
-        supports resolves that. See docs/architecture.md for the
+        supports resolves that. for the
         full writeup and what a real audio LID model would look like for
         a v2 language expansion beyond V1_LANGUAGES.
         """

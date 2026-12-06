@@ -1,11 +1,11 @@
 """``/v2`` value endpoints — recommendation/irrigation/disease-risk/
-disease-risk-image/advisories/feedback, session-authenticated (Module 23,
-Blocker A). Same semantics as the ``/v1`` copies in ``routes/advisory.py``/
+disease-risk-image/advisories/feedback, session-authenticated (,
+). Same semantics as the ``/v1`` copies in ``routes/advisory.py``/
 ``feedback.py``/``disease_image.py``, both calling into
 ``value_endpoints.py`` so the two surfaces cannot drift — see that
-module's docstring and decisions/0020-v2-value-endpoints-and-voice-api.md.
+module's docstring and the project specification
 
-Ownership is enforced the same way Module 19 established for
+Ownership is enforced the same way established for
 ``/v2/fields``: ``store.get_field(farmer_id, field_id)``/
 ``store.get_advisory(farmer_id, advisory_id)`` are farmer-scoped, so a
 field or advisory that exists but belongs to a different farmer returns
@@ -13,7 +13,7 @@ field or advisory that exists but belongs to a different farmer returns
 ``DataStore.get_advisory``), never a 403 or a leak — see
 ``tests/api/test_v2_value_endpoints.py`` for the cross-tenant proof on
 every one of these six routes individually (the blind spot that let
-Blocker A ship unnoticed: the existing
+ship unnoticed: the existing
 ``test_full_cross_tenant_isolation_flow`` only ever exercised
 ``/v2/fields``).
 """

@@ -1,5 +1,5 @@
 {
-  "description": "Local NDVI cache (CLAUDE.md hard rule #4).",
+  "description": "Local Sentinel-2 NDVI fallback cache.",
   "entries": [
     {
       "field_id": "22222222-2222-4222-8222-222222222222",

@@ -1,5 +1,5 @@
-"""Processing & feature engineering (Module 05).
+"""Processing & feature engineering.
 
 Pure, network-free transforms from raw ``DataStore`` records to feature
-vectors consumed by Modules 06-08. See ``specs/core/features.md``.
+vectors consumed by . See ``the project specification``.
 """

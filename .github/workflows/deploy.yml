@@ -1,21 +1,17 @@
 name: Deploy (Vercel)
 
-# Render's own git integration already auto-deploys agro-mirai and
-# agro-mirai-cnn on push to main -- this workflow covers the single
-# Vercel static site (web/landing, which now also serves the admin SPA
-# at /admin/ directly -- see web/landing/admin/ and this commit's
-# message for why the separate agromirai-admin project was dropped).
-# Runs only after CI's test job passes, and only on main (never on
-# pull_request), so a broken branch can never reach production.
+# Render auto-deploys agro-mirai and agro-mirai-cnn on push to main.
+# This workflow deploys web/landing (including /admin/ copied from web/admin/).
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
 
 jobs:
   deploy-landing:
-    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     defaults:
       run:

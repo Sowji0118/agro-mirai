@@ -97,9 +97,9 @@ def _configure_logging(app: Flask) -> None:
     logger, not just ``app.logger`` -- every module in this codebase logs
     via ``logging.getLogger(__name__)`` under that namespace (e.g.
     ``agro_mirai.auth.otp``, whose OTP-to-server-logs delivery is the only
-    thing that makes Module 27's OTP auth testable at all), and without
+ thing that makes OTP auth testable at all), and without
     this they'd inherit the root logger's default WARNING level and no
-    handler, silently dropping every INFO log line. Module 27 shipped with
+ handler, silently dropping every INFO log line. shipped with
     exactly that bug -- request-otp returned 200 but the OTP itself never
     appeared anywhere, found via live testing, not a code review guess.
     ``app.logger`` (name ``agro_mirai.api.app``) gets no handler of its own
@@ -202,7 +202,7 @@ def _register_routers(app: Flask, limiter: "Limiter") -> None:
     app.register_blueprint(chat_v2_bp)
     app.register_blueprint(push_v2_bp)
 
-    # Module 27 — OTP-request-specific rate limit, on top of the general
+ # — OTP-request-specific rate limit, on top of the general
     # per-key limit above. The @otp_request_limiter.limit(...) decorator
     # lives on the view function itself in routes/auth_v2.py (must be
     # applied before blueprint registration, see login_rate_limit.py's
@@ -211,7 +211,7 @@ def _register_routers(app: Flask, limiter: "Limiter") -> None:
 
     otp_request_limiter.init_app(app)
 
-    # Module 23 — same pattern as login_limiter, for the two voice routes.
+ # — same pattern as login_limiter, for the two voice routes.
     from agro_mirai.api.voice_rate_limit import voice_limiter
 
     voice_limiter.init_app(app)
@@ -243,14 +243,14 @@ def create_app(config: dict | None = None) -> Flask:
     app.config["TESTING"] = os.environ.get("FLASK_ENV") == "testing"
     app.config["RATE_LIMIT"] = os.environ.get("RATE_LIMIT", "60 per minute")
     app.config["SENTRY_DSN"] = os.environ.get("SENTRY_DSN", "")
-    # Module 19 — /v2 session auth. FLASK_SECRET_KEY (already required by
-    # Module 15's Procfile/render.yaml for Flask's session signing) covers
-    # this. Module 27: OTP_RATE_LIMIT is specific to /v2/auth/request-otp,
+ # — /v2 session auth. FLASK_SECRET_KEY (already required by
+ # Procfile/render.yaml for Flask's session signing) covers
+ # this. OTP_RATE_LIMIT is specific to /v2/auth/request-otp,
     # on top of the general per-key RATE_LIMIT above (env var renamed from
-    # LOGIN_RATE_LIMIT since Module 27 replaced email+password login with
-    # Name+Phone+OTP; see decisions/0023-name-phone-otp-auth.md).
+ # LOGIN_RATE_LIMIT since replaced email+password login with
+ # Name+Phone+OTP; ).
     app.config["OTP_RATE_LIMIT"] = os.environ.get("OTP_RATE_LIMIT", "5 per minute")
-    # Module 56 — real SMS delivery. build_otp_sender raises
+ # — real SMS delivery. build_otp_sender raises
     # OtpProviderConfigError (crashing app startup) rather than silently
     # running a provider this environment forbids (e.g. OTP_PROVIDER=log
     # in production, which would never send an SMS at all).
@@ -270,16 +270,16 @@ def create_app(config: dict | None = None) -> Flask:
     # not just 24h like the cookie -- otherwise every saved account would
     # silently need a fresh OTP once a day.
     app.config["BEARER_TOKEN_LIFETIME_DAYS"] = os.environ.get("BEARER_TOKEN_LIFETIME_DAYS", "180")
-    # Module 23 — voice endpoints (/v2/advisories/{id}/audio, /v2/stt) are
+ # — voice endpoints (/v2/advisories/{id}/audio, /v2/stt) are
     # far more expensive per call than a JSON read, so they get their own,
     # tighter limits on top of the general RATE_LIMIT above.
     app.config["TTS_RATE_LIMIT"] = os.environ.get("TTS_RATE_LIMIT", "20 per minute")
     app.config["STT_RATE_LIMIT"] = os.environ.get("STT_RATE_LIMIT", "10 per minute")
-    # Module 30 — /v2/voice/ask chains STT + a Gemini call + TTS per
+ # — /v2/voice/ask chains STT + a Gemini call + TTS per
     # request, the most expensive voice route yet, so it gets the
     # tightest limit of the three.
     app.config["ASK_RATE_LIMIT"] = os.environ.get("ASK_RATE_LIMIT", "6 per minute")
-    # Module 58 — floating chat assistant: one OpenRouter/Groq text call
+ # — floating chat assistant: one OpenRouter/Groq text call
     # per message, cheaper than the voice/ask cascade but still tighter
     # than the general RATE_LIMIT above.
     app.config["CHAT_RATE_LIMIT"] = os.environ.get("CHAT_RATE_LIMIT", "15 per minute")

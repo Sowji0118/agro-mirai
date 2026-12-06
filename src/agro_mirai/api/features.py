@@ -1,5 +1,5 @@
 """Builds a ``FeatureVector`` for a ``Field`` from whatever the
-``DataStore`` currently holds — the same fetch-then-build shape Module 05
+``DataStore`` currently holds — the same fetch-then-build shape
 was designed for, wired to a real repository instead of a fixture.
 """
 import os

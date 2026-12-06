@@ -1,13 +1,13 @@
-"""``ExplanationService`` — turns a Module 06/07/08 prediction into a
-uniform ``Explanation`` Module 10 can attach to any advisory output.
+"""``ExplanationService`` — turns a prediction into a
+uniform ``Explanation`` can attach to any advisory output.
 
-Crop and irrigation advice are rule-based (decisions/0027) and already
+Crop and irrigation advice are rule-based and already
 carry their own plain-language ``rationale``, which is what is reported
-here. The disease score (Module 08) is explained by reading the same
+here. The disease score is explained by reading the same
 weighted terms ``score_disease_risk`` already computes and reporting them
 as direct feature attributions, labeled ``method="rule_weight"``. There is
 no SHAP any more: the RandomForests it explained were retired. See
-``decisions/0010-explainability.md`` (history) and ``decisions/0029``.
+``the project specification`` (history) and ``the project specification``.
 """
 import logging
 import uuid
@@ -125,9 +125,9 @@ class ExplanationService:
 
 
 def _regional_fit_note(recommendation: CropRecommendation) -> str:
-    """Module 18: plain-language caveat when the crop model's top pick
+    """plain-language caveat when the crop model's top pick
     isn't in the known Bellary/Karnataka regionally-grown set
-    (`regional_suitability.py`, decisions/0016). Never silently drops or
+    (`regional_suitability.py`, the project specification). Never silently drops or
     replaces the ML output — this is an appended honesty note."""
     if not recommendation.out_of_region:
         return ""
@@ -153,7 +153,7 @@ def _clip(value: float, lower: float, upper: float) -> float:
 def _disease_contributions(vector: FeatureVector) -> list[FeatureContribution]:
     """Exact weight x signal decomposition of score_disease_risk's
     composite — not an approximation, since the scoring function is
-    already a linear weighted sum. See decisions/0010-explainability.md.
+    already a linear weighted sum.
     """
     humidity_score = _clip((vector.humidity_pct_mean_14d - 50.0) / 40.0, 0.0, 1.0)
     rainfall_score = _clip(vector.rainfall_mm_sum_7d / 40.0, 0.0, 1.0)

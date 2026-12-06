@@ -1,7 +1,7 @@
 """Bearer API-key auth.
 
 Not OAuth, not JWT — a single shared key (``API_KEY`` env var) checked
-against the ``Authorization: Bearer <key>`` header. Per ADR 0003
+against the ``Authorization: Bearer <key>`` header. Per design spec
 (single-farmer-per-account), the key maps to exactly one ``farmer_id``
 (``FARMER_ID`` env var); there is no per-user key store yet.
 """

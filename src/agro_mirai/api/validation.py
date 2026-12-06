@@ -3,7 +3,7 @@
 Raises ``ApiError(400, "BAD_REQUEST", ...)`` on any violation so every
 route returns the standard JSON error envelope instead of an unhandled
 exception turning into a 500. Mirrors the constraints declared in
-``specs/core/openapi.yaml`` for the relevant `*Create` schemas — kept in
+``the project specification`` for the relevant `*Create` schemas — kept in
 this one module so route handlers stay thin.
 """
 from datetime import date
@@ -73,7 +73,7 @@ _FIELD_UPDATE_KEYS = (
 
 
 def validate_field_update(body: dict) -> None:
-    """Module 23 (A5): partial-update validation for ``PATCH
+    """(A5): partial-update validation for ``PATCH
     /v2/fields/{field_id}``. Every key is optional (that's the point of a
     partial update) but any key that *is* present must satisfy the same
     constraint ``validate_field_create`` applies to it — reuses the same

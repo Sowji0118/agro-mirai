@@ -1,4 +1,4 @@
--- Module 58: floating chatbot assistant -- persisted chat sessions/messages.
+-- floating chatbot assistant -- persisted chat sessions/messages.
 CREATE TABLE IF NOT EXISTS "chat_sessions" (
   "id" uuid PRIMARY KEY,
   "farmer_id" uuid NOT NULL REFERENCES "farmers"("id") ON DELETE CASCADE,

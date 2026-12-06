@@ -2,7 +2,7 @@ import { File as ExpoFile } from 'expo-file-system';
 import { API_BASE_URL } from './config';
 import { getActiveAccountId, getActiveToken } from './accounts';
 
-// One thin wrapper over the backend's /v2 API (specs/core/openapi.yaml).
+// Thin typed wrapper over the backend /v2 API.
 // Auth is the active saved account's bearer token (accounts.ts), with the
 // session cookie as a fallback for a farmer who never saved an account.
 
@@ -112,7 +112,7 @@ async function request<T>(
 
 const json = (method: string, data: unknown): RequestInit => ({ method, body: JSON.stringify(data) });
 
-// ---- types (mirror specs/core/openapi.yaml) --------------------------------
+// ---- types -----------------------------------------------------------------
 export type Farmer = { id: string; name: string; phone?: string | null; preferred_language: string; photo_url?: string | null; district?: string | null; state?: string | null };
 export type Field = {
   id: string; name: string; latitude: number; longitude: number; area_ha: number;
@@ -351,13 +351,13 @@ export const listChatSessionMessages = (sessionId: string): Promise<ChatMessageI
   request<{ session: ChatSessionSummary; messages: ChatMessageItem[] }>(`/v2/chat/sessions/${sessionId}/messages`, { method: 'GET' })
     .then((r) => r.messages);
 
-// ---- soil type suggestion (Module 61) ---------------------------------------
+// ---- soil type suggestion ---------------------------------------------------
 export type SoilTypeSuggestion = { suggestion: string | null; measured_ph?: number | null; measured_organic_carbon_pct?: number | null };
 export const getSoilTypeSuggestion = (lat: number, lon: number): Promise<SoilTypeSuggestion> =>
   request<SoilTypeSuggestion>(`/v2/soil-type-suggestion?lat=${lat}&lon=${lon}`, {}, { timeout: 15000 })
     .catch(() => ({ suggestion: null }));
 
-// ---- push notifications (Module 59) ----------------------------------------
+// ---- push notifications ----------------------------------------------------
 export const registerPushToken = (token: string) =>
   request<{ ok: boolean }>('/v2/push-tokens', json('POST', { token, platform: 'android' }), { timeout: 8000 }).catch(() => undefined);
 export const unregisterPushToken = (token: string) =>

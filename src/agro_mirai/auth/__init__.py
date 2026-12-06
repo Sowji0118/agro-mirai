@@ -1,4 +1,4 @@
-"""Module 19 — real login/session auth (multi-tenant v2).
+"""— real login/session auth (multi-tenant v2).
 
 ``password.py`` hashes/verifies via bcrypt (an established KDF, not a
 hand-rolled hash). ``validation.py`` is registration input validation

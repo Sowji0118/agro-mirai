@@ -1,4 +1,4 @@
--- Module 59: Android push notifications (Expo push tokens per device).
+-- Android push notifications (Expo push tokens per device).
 -- A farmer can have multiple tokens (multiple devices/reinstalls) -- the
 -- token itself is the natural dedup key, not a per-farmer single row.
 CREATE TABLE IF NOT EXISTS "push_tokens" (

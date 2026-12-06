@@ -485,10 +485,7 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  // Module 56: auto-fill the code from the SMS itself (Android SMS
-  // Retriever API) so the farmer never has to copy/type it -- manual entry
-  // below still works if this times out or isn't available (iOS, no Play
-  // Services). Cleanup on unmount or step change.
+  // Auto-fill OTP code via Android SMS Retriever API (manual entry still works).
   const smsRetrieverCancelRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     return () => {
@@ -575,14 +572,8 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
     await requestWithName(name.trim());
   };
 
-  // Module 56: two independent sources can fill the code at nearly the same
-  // instant -- Android's own OS-level autofill (autoComplete="sms-otp" on
-  // OtpBoxInput's real input) and our custom SMS Retriever module both read
-  // the same incoming SMS. `busy` (React state) doesn't update synchronously,
-  // so two auto-verify effect firings a few ms apart can both see busy===false
-  // and both call verify() -- the first consumes the one-shot code server-side,
-  // the second then gets a genuine 401 for a code that already "worked". A
-  // ref updates immediately, so it actually blocks the second firing.
+  // Guard against duplicate auto-verify triggers when both OS autofill and
+  // SMS Retriever resolve the same incoming SMS simultaneously.
   const verifyingRef = useRef(false);
 
   const verify = async () => {
@@ -599,13 +590,7 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
       const farmer = await verifyOtp(normalizePhone(phone), otp.trim());
       codeAccepted = true;
       feedback.success();
-      // Module 56 fix: this used to be fire-and-forget -- a failure here
-      // (e.g. local account storage) threw *after* this try/catch had
-      // already finished, as a truly unhandled rejection. The screen just
-      // sat there with the stale filled-in code; tapping Verify again (or
-      // the auto-verify effect re-firing) then got a genuine "wrong or
-      // expired code" for a code that, from the farmer's view, "just
-      // worked". Awaiting it routes any failure through the catch below.
+      // Await sign-in completion so storage errors route to catch above.
       await onLoggedIn(farmer, isNew, farmer.session_token);
     } catch (e) {
       if (codeAccepted) {
@@ -761,11 +746,7 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
             <BigBtn label={t('changeNumber')} kind="secondary" onPress={() => { setStep('phone'); setErr(''); }} />
           </>
         ) : busy ? (
-          // Module 56: the 6th digit triggers an immediate auto-verify
-          // (the effect above), but the real network round trip still
-          // takes a moment -- without this, the farmer sees the same OTP
-          // form just sitting there and assumes nothing happened. Swap to
-          // a dedicated "verifying" state the instant busy flips true.
+          // Show a verifying spinner while the OTP verification request completes.
           <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: S.xl, minHeight: 200 }}>
             <ActivityIndicator color={C.accent} size="large" />
             <Text style={[big, { marginTop: S.lg, textAlign: 'center' }]}>{t('verifyingCode')}</Text>

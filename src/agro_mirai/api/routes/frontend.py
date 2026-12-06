@@ -1,11 +1,11 @@
-"""Module 14 — server-rendered web frontend.
+"""— server-rendered web frontend.
 
-Talks ONLY to Module 11's own JSON API (via ``frontend_client``, an
+Talks ONLY to own JSON API (via ``frontend_client``, an
 in-process HTTP round trip) — never imports ``DecisionEngine`` or any
 model class directly. See
-``decisions/0013-frontend-platform-sequencing.md``.
+``the project specification``.
 
-Single-farmer view per ADR 0003: no farmer/account switcher, just a
+Single-farmer view per design spec: no farmer/account switcher, just a
 field picker for whichever ``Field``s the one configured ``FARMER_ID``
 owns.
 """

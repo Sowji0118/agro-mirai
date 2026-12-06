@@ -1,7 +1,7 @@
 """A dedicated Flask-Limiter instance for ``/v2/advisories/{id}/audio``
-and ``/v2/stt`` (Module 23). TTS/STT calls are far more expensive per
+and ``/v2/stt``. TTS/STT calls are far more expensive per
 request than a JSON read or even the CNN image path (a live model call on
-the Oracle VM, not just a local prediction), so Module 16's general
+the Oracle VM, not just a local prediction), so general
 per-API-key limiter is not tuned for them — same reasoning as
 ``login_rate_limit.py``, and for the same mechanical reason: this
 version's Flask-Limiter silently no-ops ``.limit(...)`` applied to a view

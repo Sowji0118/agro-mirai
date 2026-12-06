@@ -1,4 +1,4 @@
--- Module 50: admin dashboard v2 (Phase 1). Additive-only (hard rule 2).
+-- admin dashboard v2 (Phase 1). Additive-only (hard rule 2).
 ALTER TABLE "bug_reports" ADD COLUMN IF NOT EXISTS "status" text NOT NULL DEFAULT 'open';
 
 CREATE TABLE IF NOT EXISTS "audit_log" (

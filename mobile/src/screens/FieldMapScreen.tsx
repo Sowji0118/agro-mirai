@@ -221,9 +221,7 @@ export function FieldMapScreen({ onClose }: { onClose: () => void }) {
           </GeoJSONSource>
         )}
 
-        {/* Field location marker -- a classic red map pin, tip anchored to
-            the exact lat/lon (Module 60 field finding: the old flat dot
-            didn't read as "this exact point" the way a pin's point does). */}
+        {/* Field location marker pinned at the exact lat/lon. */}
         {activeFocus === 'field' && (
           <Marker
             {...({ anchor: 'bottom', lngLat: [fieldLon, fieldLat] } as any)}

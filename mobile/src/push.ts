@@ -4,7 +4,7 @@ import { registerPushToken, unregisterPushToken } from './api';
 import { logError } from './errorLog';
 import { cacheGet, cacheSet } from './storage';
 
-/** Module 59: Android push notifications. Registers this device for an
+/** Android push notifications. Registers this device for an
  * Expo push token and sends it to the backend so it can proactively
  * notify this farmer (a disease-scan result, an irrigation sweep) even
  * with the app fully closed -- see api/push_client.py and

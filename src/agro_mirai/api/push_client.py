@@ -1,4 +1,4 @@
-"""Android push notifications via Expo's push service (Module 59).
+"""Android push notifications via Expo's push service.
 
 Expo's push API (https://exp.host/--/api/v2/push/send) is the relay in
 front of Google's FCM -- the app registers for an Expo push token

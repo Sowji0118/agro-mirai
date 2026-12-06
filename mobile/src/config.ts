@@ -53,11 +53,5 @@ const PRODUCTION_API_BASE_URL = 'https://agro-mirai-rhww.onrender.com';
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
-// Module 27: farmer auth moved to the backend's Name+Phone+OTP endpoints
-// (decisions/0023-name-phone-otp-auth.md) -- the app no longer talks to
-// Supabase Auth directly, so no Supabase client/keys belong here. The
-// previous version of this file shipped a Supabase **service-role** key
-// (full DB admin, bypasses RLS) in client code, a real security issue
-// flagged and rotated separately from this fix. If this app ever needs
-// direct Supabase access again for something other than auth, use the
-// anon key only, never the service-role key, in client code.
+// Farmer auth uses the backend's Name+Phone+OTP endpoints -- the app talks
+// only to the Flask API and does not use Supabase client keys directly.

@@ -1,13 +1,13 @@
-"""Wires Module 03's acquisition adapters (weather / soil / NDVI) into the
+"""Wires acquisition adapters (weather / soil / NDVI) into the
 live field-creation and field-refresh paths.
 
-Module 34 follow-up 2: before this module, `WeatherAdapter`, `SoilAdapter`,
+before this module, `WeatherAdapter`, `SoilAdapter`,
 and `NDVIAdapter` were real, tested, and completely unused by the live
 Flask app -- a brand new field had zero weather/soil/NDVI data until
 someone manually ran a seeding script. This module closes that gap.
 
 Sync vs background, decided from a real measurement (see
-`decisions/` note in PROGRESS.md Module 34 entry), run against a real
+timing benchmark), run against a real
 Bellary coordinate (15.1394, 76.9214) on 2026-09-16:
 
     weather (Open-Meteo): ~1.3s
@@ -20,7 +20,7 @@ outlier (GEE's own live query can run close to its own 20s timeout
 before falling back to cache) and is fired in a background thread instead,
 so Add-Field doesn't force the farmer to wait up to ~20s for a single
 satellite reading. Each of the three calls is wrapped in its own
-try/except (degrade-not-fail, CLAUDE.md hard rule #4 generalized to all
+try/except (degrade-not-fail, the repository contract generalized to all
 three sources) -- one adapter failing never loses the other two's real
 data, and never blocks field creation itself.
 """

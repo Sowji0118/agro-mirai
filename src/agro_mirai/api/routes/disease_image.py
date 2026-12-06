@@ -1,8 +1,8 @@
-"""``POST /fields/{field_id}/disease-risk/image`` (Module 21; ``/v1``,
+"""``POST /fields/{field_id}/disease-risk/image`` (; ``/v1``,
 shared-``API_KEY`` auth — see ``routes/value_v2.py`` for the
 session-authenticated ``/v2`` copy).
 
-Closes the real gap ADR 0018 left open: an image-upload path that calls
+Closes the real gap design spec left open: an image-upload path that calls
 the standalone CNN inference service (``services/cnn-inference``) over
 HTTP, falling back to the existing rule-based ``DiseaseRiskModel`` if the
 CNN service is unreachable, times out, or errors — a hard requirement,
@@ -10,9 +10,9 @@ never a 500. See ``image_or_environmental_disease.resolve_disease_alert``
 for the shared choice logic (also used by ``DecisionEngine.recommend``'s
 optional ``image_bytes`` parameter).
 
-Module 23: handler body moved to
+handler body moved to
 ``value_endpoints.compute_disease_risk_image`` so ``/v1`` and ``/v2``
-share one implementation, including this route's Module 22/21 degrade-
+share one implementation, including this route's degrade-
 not-fail behaviour (422 on exhausted weather data, ``environmental_fallback``
 on an unreachable CNN service).
 """

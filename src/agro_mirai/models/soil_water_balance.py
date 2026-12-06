@@ -4,7 +4,7 @@ Replaces the old "7-day ETc minus 7-day rain" shortcut. It walks the last
 few weeks of real daily weather (rain, heat, humidity, wind), tracks how
 much of the crop's usable soil water is gone (depletion Dr), then looks
 ahead through the forecast to say when the crop will be stressed and
-whether rain is coming first. See decisions/0027.
+whether rain is coming first.
 
 Everything is an estimate from weather alone: nothing here knows how much
 the farmer actually irrigated, so it assumes none (rain-fed).

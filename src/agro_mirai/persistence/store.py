@@ -1,8 +1,8 @@
 """``DataStore`` — the repository interface, per
-``specs/core/repository-interface.md``.
+``the project specification``.
 
 Every module that needs to read or write domain records depends on this
-``Protocol``, never on SQLite or Supabase directly (CLAUDE.md hard rule
+``Protocol``, never on SQLite or Supabase directly (the repository contract
 #3). ``SQLiteDataStore`` and ``SupabaseDataStore`` both implement it in
 full; a parity test suite (``tests/persistence/contract/``) runs the same
 assertions against both.
@@ -51,86 +51,86 @@ class DataStore(Protocol):
     def save_farmer(self, farmer: Farmer) -> Farmer: ...
 
     def get_farmer_by_email(self, email: str) -> Farmer | None:
-        """Module 19. Lookup for the admin-account email+password login
+        """. Lookup for the admin-account email+password login
         path (api/routes/admin_ui.py); None if no farmer has this email
         (or email was never set, e.g. a /v1-only record)."""
         ...
 
     def get_farmer_by_phone(self, phone: str) -> Farmer | None:
-        """Module 27. Lookup for the Name+Phone+OTP auth flow; None if no
+        """. Lookup for the Name+Phone+OTP auth flow; None if no
         farmer has this phone number yet."""
         ...
 
     def list_all_farmers(self, limit: int = 500) -> list[Farmer]:
-        """Module 19. Admin-only, unscoped across every farmer -- callers
+        """. Admin-only, unscoped across every farmer -- callers
         must gate this behind an admin role check, the store does not."""
         ...
 
     def list_all_fields(self, limit: int = 1000) -> list[Field_]:
-        """Module 19. Admin-only, unscoped across every farmer's fields."""
+        """. Admin-only, unscoped across every farmer's fields."""
         ...
 
     def list_all_disease_risk_alerts(self, limit: int = 500) -> list[DiseaseRiskAlert]:
-        """Module 60. Admin-only, unscoped across every field -- one query
+        """. Admin-only, unscoped across every field -- one query
         for the whole system instead of one-per-field."""
         ...
 
     def count_disease_risk_alerts_by_source(self, sources: list[str]) -> int:
-        """Module 60. Admin-only -- a true system-wide count (for the
+        """. Admin-only -- a true system-wide count (for the
         overview's "Total Scans" stat), independent of whatever cap
         list_all_disease_risk_alerts's own `limit` uses for the recent-
         activity feed."""
         ...
 
     def list_all_advisories(self, limit: int = 500) -> list[Advisory]:
-        """Module 60. Admin-only, unscoped across every field."""
+        """. Admin-only, unscoped across every field."""
         ...
 
     def list_all_feedback_with_advisories(
         self, limit: int = 2000
     ) -> list[tuple[FeedbackEntry, Advisory]]:
-        """Module 19. Admin-only. Every (FeedbackEntry, Advisory) pair
+        """. Admin-only. Every (FeedbackEntry, Advisory) pair
         system-wide, for FeedbackAggregator.aggregate scoped to
         "all farmers" instead of one."""
         ...
 
     def delete_farmer(self, farmer_id: str) -> bool:
-        """Module 50, admin-only. Hard delete; cascades to fields/scans/
+        """, admin-only. Hard delete; cascades to fields/scans/
         advisories/feedback/bug_reports via each table's own FK. Returns
         False if the farmer did not exist."""
         ...
 
     def get_field_by_id(self, field_id: str) -> Field_ | None:
-        """Module 50, admin-only, unscoped -- the admin dashboard knows a
+        """, admin-only, unscoped -- the admin dashboard knows a
         field's id but not always its owning farmer_id up front."""
         ...
 
     def list_all_bug_reports(self, limit: int = 500) -> list[BugReport]:
-        """Module 50, admin-only, unscoped across every farmer."""
+        """, admin-only, unscoped across every farmer."""
         ...
 
     def get_bug_report_by_id(self, bug_report_id: str) -> BugReport | None:
-        """Module 50, admin-only, unscoped."""
+        """, admin-only, unscoped."""
         ...
 
     def update_bug_report_status(
         self, bug_report_id: str, status: str
     ) -> BugReport | None:
-        """Module 50, admin-only. Returns the updated BugReport, or None
+        """, admin-only. Returns the updated BugReport, or None
         if bug_report_id does not exist."""
         ...
 
     def delete_bug_report_by_id(self, bug_report_id: str) -> bool:
-        """Module 50, admin-only. Returns False if it did not exist."""
+        """, admin-only. Returns False if it did not exist."""
         ...
 
     def save_audit_log_entry(self, entry: AuditLogEntry) -> AuditLogEntry:
-        """Module 50, admin-only. Insert-only -- audit rows are never
+        """, admin-only. Insert-only -- audit rows are never
         updated or deleted through this interface."""
         ...
 
     def list_audit_log(self, limit: int = 200) -> list[AuditLogEntry]:
-        """Module 50, admin-only. Newest first."""
+        """, admin-only. Newest first."""
         ...
 
     # --- Field ---
@@ -149,7 +149,7 @@ class DataStore(Protocol):
 
     def save_weather_readings(
         self, farmer_id: str, readings: list[WeatherReading]
-    ) -> int: ...  # bulk insert, returns rows saved (additive, Module 43)
+    ) -> int: ... # bulk insert, returns rows saved (additive, )
 
     def delete_weather_forecasts(
         self, farmer_id: str, field_id: str, from_date: str
@@ -219,7 +219,7 @@ class DataStore(Protocol):
 
     def get_advisory(self, farmer_id: str, advisory_id: str) -> Advisory | None: ...
 
-    # --- Push notifications (Module 59) ---
+    # --- Push notifications ---
     def save_push_token(self, farmer_id: str, token: PushToken) -> PushToken: ...
 
     def list_push_tokens(self, farmer_id: str) -> list[PushToken]: ...
@@ -228,7 +228,7 @@ class DataStore(Protocol):
 
     def list_farmer_ids_with_push_tokens(self) -> list[str]: ...
 
-    # --- Quota alert dedup (Module 60) ---
+    # --- Quota alert dedup ---
     def has_quota_alert_sent_today(self, pool: str, alert_date: str) -> bool: ...
 
     def mark_quota_alert_sent(self, pool: str, alert_date: str, sent_at) -> None: ...
@@ -264,7 +264,7 @@ class DataStore(Protocol):
         self, farmer_id: str, conversation_id: str
     ) -> bool: ...
 
-    # --- Chat sessions (Module 58, floating chatbot) ---
+    # --- Chat sessions ---
     def save_chat_session(self, farmer_id: str, session: ChatSession) -> ChatSession: ...
 
     def list_chat_sessions(self, farmer_id: str, limit: int = 50) -> list[ChatSession]: ...

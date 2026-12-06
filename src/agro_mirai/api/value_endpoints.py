@@ -1,21 +1,21 @@
 """Auth-agnostic handler bodies shared by the /v1 (shared-``API_KEY``) and
-/v2 (per-farmer session) route surfaces, Module 23.
+/v2 (per-farmer session) route surfaces, .
 
-Blocker A (see decisions/0020-v2-value-endpoints-and-voice-api.md) was
+was
 that every endpoint carrying the product's real value —
 recommendation/irrigation/disease-risk/disease-risk-image/advisories/
 feedback — existed only under ``/v1``'s single shared ``FARMER_ID``, so a
-farmer who registered and logged in via Module 19's ``/v2`` session auth
+farmer who registered and logged in via ``/v2`` session auth
 had no authenticated path to their own advisory. Closing that gap by
 copy-pasting the six ``/v1`` handlers into new ``/v2`` ones would
 guarantee the two drift — a fix landing in one and not the other is
-exactly the failure class Module 22 already cost this project. So the
+exactly the failure class already cost this project. So the
 handler bodies live here, once, taking an explicit ``farmer_id`` instead
 of reading ``g.farmer_id`` themselves; ``routes/advisory.py``/
 ``feedback.py``/``disease_image.py`` (``/v1``, ``require_auth``) and
 ``routes/value_v2.py`` (``/v2``, ``require_session_auth``) are both thin
 wrappers that differ only in their auth decorator and URL prefix, never
-in behaviour — including the Module 22 degrade-not-fail contracts (422
+in behaviour — including the degrade-not-fail contracts (422
 on data-exhaustion, ``environmental_fallback`` on an unreachable CNN
 service), which both surfaces get "for free" from calling the same code.
 """
@@ -49,7 +49,7 @@ _BUG_REPORT_CATEGORIES = {
 }
 _MAX_BUG_MESSAGE_LEN = 2000
 # Photos are sent inline as a base64 data: URI (no separate upload/storage
-# pipeline exists yet — see Module note in decisions/). ~10MB raw image ->
+# pipeline exists yet). ~10MB raw image ->
 # ~13.4M base64 chars; capped a bit under that.
 _MAX_BUG_PHOTO_DATA_URI_LEN = 14_000_000
 
@@ -71,7 +71,7 @@ def features_or_422(store, farmer_id: str, field):
 def predict_or_422(fn, *args):
     """Turns the water-balance/scoring ``ValueError``s some models raise
     on genuinely insufficient data (e.g. every temperature window empty)
-    into a 422 instead of an uncaught 500 — Module 22's fix, now shared
+    into a 422 instead of an uncaught 500 — fix, now shared
     by both auth surfaces since both call through here."""
     try:
         return fn(*args)
@@ -121,7 +121,7 @@ def compute_recommendation(
             "SOIL_DATA_MISSING",
             f"{exc}. Choose a soil type for this field (Me > Edit field) or refresh field data.",
         ) from None
-    # Module 39: CropRecommendationModel never fills `rationale` (only the
+    # CropRecommendationModel never fills `rationale` (only the
     # irrigation model does); the SHAP explanation existed only inside
     # Advisory.body. Attach it here so GET /recommendation carries its own
     # "why". Degrades to rationale=None if the explainer is unavailable.
@@ -137,7 +137,7 @@ def compute_recommendation(
     saved = store.save_crop_recommendation(farmer_id, recommendation)
     out = drop_unset_source(to_json(saved))
     # The "not commonly grown in your region" check is a hard-coded
-    # Bellary/Karnataka list (decisions/0016): meaningless for fields elsewhere.
+    # Bellary/Karnataka list: meaningless for fields elsewhere.
     local = in_karnataka(field.latitude, field.longitude)
     if not local:
         out["out_of_region"] = None
@@ -189,7 +189,7 @@ def resolve_disease_target_lang(store, farmer_id: str, language_override: str | 
 
 
 def _with_disease_translation(alert_json: dict, target_lang: str) -> dict:
-    """Module 34 follow-up: the disease-scan headline (``disease``) and
+    """the disease-scan headline (``disease``) and
     rationale (``recommended_action``) were server-generated English
     sentences the mobile app displayed as-is regardless of active
     language -- CNN-vs-environmental ``source`` was already localized
@@ -253,7 +253,7 @@ def compute_disease_risk(store, ext: dict, farmer_id: str, field_id: str, target
 
 def compute_advisories(store, ext: dict, farmer_id: str, field_id: str, generate: bool = True) -> dict:
     """``generate=True`` (the original contract) computes and stores a NEW
-    advisory on every call. Module 39: the mobile app passes ``generate=False``
+    advisory on every call. the mobile app passes ``generate=False``
     when merely opening the Advice tab (it used to mint a new advisory on every
     open) and only generates when the farmer asks for fresh advice."""
     field = get_field_or_404(store, farmer_id, field_id)
@@ -296,7 +296,7 @@ def compute_disease_risk_image(
     field = get_field_or_404(store, farmer_id, field_id)
     image_bytes = validate_image_upload(file_storage)
     if not looks_like_plant_photo(image_bytes):
-        # Module 39: never let the closed-set CNN "diagnose" a bed sheet.
+        # never let the closed-set CNN "diagnose" a bed sheet.
         raise ApiError(
             422,
             "NOT_A_LEAF",

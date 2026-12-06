@@ -1,16 +1,16 @@
 """``ImageDiseaseRiskModel`` — MobileNetV2 image classifier over a leaf photo.
 
-Module 20's CNN upgrade path from ADR 0009: a second, independent
+CNN upgrade path from design spec: a second, independent
 ``predict`` entry point alongside ``DiseaseRiskModel`` — same
 ``DiseaseRiskAlert`` output shape, different input (an image instead of a
 ``FeatureVector``). Neither model changes the other; a caller picks
-whichever is available for a given field (Module 09's `ExplanationService`/
+whichever is available for a given field (`ExplanationService`/
 `DecisionEngine` still only calls the environmental `DiseaseRiskModel` —
 wiring this into that call path is a follow-up, not part of this module).
 
 torch/torchvision are NOT in the main ``requirements.txt`` (same
-deliberate exclusion as the Module 12 voice/AI4Bharat stack — see
-``decisions/0014-deploy-target-and-voice-scope.md``); they live in the
+deliberate exclusion as the voice/AI4Bharat stack — see
+``the project specification``); they live in the
 project-local ``.venv/``. Importing torch happens lazily inside
 ``__init__`` so importing this module doesn't require torch to be
 installed — only instantiating the model does.
@@ -44,10 +44,9 @@ class ImageDiseaseRiskModel:
     ):
         if not weights_path.exists():
             raise FileNotFoundError(
-                f"{weights_path} not found. Train it on Colab first — see "
-                "decisions/0018-disease-cnn.md and tools/train_disease_cnn.py — "
-                "then drop disease_cnn_mobilenetv2.pt and "
-                "disease_cnn_class_names.json into models/."
+                f"{weights_path} not found. Place trained MobileNetV2 weights "
+                "disease_cnn_mobilenetv2.pt and disease_cnn_class_names.json "
+                "into models/."
             )
         if not class_names_path.exists():
             raise FileNotFoundError(f"{class_names_path} not found alongside {weights_path}.")

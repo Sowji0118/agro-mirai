@@ -2,23 +2,23 @@
 
 Wraps the sklearn ``RandomForestClassifier`` trained by
 ``tools/train_irrigation_model.py`` so callers (Modules 09-10) never
-touch sklearn directly. Input is a Module 05 ``FeatureVector``; output
+touch sklearn directly. Input is a ``FeatureVector``; output
 is a schema-valid ``IrrigationAdvice``
-(``src/agro_mirai/persistence/models.py``), per ``specs/core/schema.yaml``.
+(``src/agro_mirai/persistence/models.py``), per ``the project specification``.
 
 ``urgency`` used to come from a RandomForest (72% accuracy, barely useful);
 it is now worked out from the same FAO-56 water balance as the depth, see
-``_urgency_from_deficit`` below and decisions/0027. No model file is needed
+``_urgency_from_deficit`` below and the project specification No model file is needed
 any more, so the ``model_path`` argument is only kept for old callers.
 ``recommended_depth_mm`` is now derived from an ET0 (Hargreaves-Samani)
 x Kc water balance against ``rainfall_mm_sum_7d``, not a fixed lookup
-keyed off urgency — see ``decisions/0015-et0-water-balance.md``, which
+keyed off urgency — see ``the project specification``, which
 supersedes the relevant section of
-``decisions/0008-irrigation-model-feature-mapping.md``. The advisory
+``the project specification``. The advisory
 window length (``window_start_at``/``window_end_at``) still comes from
 ``_URGENCY_TO_WINDOW_DAYS`` — the classifier's low/moderate/high signal
 is a reasonable proxy for "how soon should this be acted on" and
-ADR 0015 documents why that part of ADR 0008 was kept rather than
+design spec documents why that part of design spec was kept rather than
 recomputed from the deficit.
 """
 import uuid
@@ -49,13 +49,13 @@ _URGENCY_TO_WINDOW_DAYS = {
 # src/agro_mirai/acquisition/open_meteo.py — populates them in
 # practice). 8C is a documented, approximate typical diurnal swing for
 # semi-arid/tropical Indian cropping regions rather than a precise
-# per-field value; see decisions/0015-et0-water-balance.md.
+# per-field value;
 _FALLBACK_DIURNAL_RANGE_C = 8.0
 
 # Minimum window (days) over which the deficit is applied when
 # computing recommended_depth_mm, independent of the advisory window
 # above — the deficit itself is always measured over the 7-day window
-# feeding rainfall_mm_sum_7d (see decisions/0015-et0-water-balance.md).
+# feeding rainfall_mm_sum_7d.
 _DEFICIT_WINDOW_DAYS = 7.0
 
 

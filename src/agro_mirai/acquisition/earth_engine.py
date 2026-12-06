@@ -1,6 +1,6 @@
 """NDVI adapter — Google Earth Engine (Sentinel-2) with cache fallback.
 
-Implements CLAUDE.md **hard rule #4**: GEE is the live source for NDVI;
+Implements the reliability rule: GEE is the live source for NDVI;
 every read attempts the live query first and falls back to a local NDVI
 cache on timeout, quota exhaustion, or any GEE exception — never a hard
 failure. Which path served the result is logged, and is recorded on the
@@ -20,11 +20,11 @@ around the point.
 An explicit timeout wraps the blocking ``getInfo`` call (the GEE client
 has no per-call timeout of its own) via a worker thread; exceeding it
 triggers the fallback. Thresholds are an ADR
-(``decisions/0004-gee-timeout-and-fallback.md``).
+(``the project specification``).
 
 Cache path
 ----------
-A local JSON cache (default ``specs/domains/fixtures/ndvi_cache.json``)
+A local JSON cache (default ``the project specification``)
 keyed by field id, with a lat/long fallback key. Seeded with a real,
 precomputed value for the golden-fixture farm (``farm-001``) — see
 ``tools/seed_ndvi_cache.py``. A cache miss with no live result is the one
@@ -48,10 +48,9 @@ from .base import (
 
 logger = logging.getLogger("agro_mirai.acquisition.ndvi")
 
-_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_CACHE_PATH = _ROOT / "specs" / "domains" / "fixtures" / "ndvi_cache.json"
+DEFAULT_CACHE_PATH = Path(__file__).resolve().parent / "ndvi_cache.json"
 
-# -- Fallback thresholds (ADR 0004) ---------------------------------------
+# -- Fallback thresholds ---------------------------------------
 DEFAULT_TIMEOUT_S = 20.0          # wall-clock budget for the live getInfo
 DEFAULT_MAX_CLOUD_COVER_PCT = 20.0  # scene-level cloud ceiling
 DEFAULT_LOOKBACK_DAYS = 30        # how far back to search for a clean scene

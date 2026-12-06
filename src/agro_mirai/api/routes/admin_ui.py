@@ -1,5 +1,5 @@
-"""Server-rendered read-only Admin dashboard (Module 19), same Jinja2/
-Flask pattern as the Module 14 frontend (ADR 0013), minimally styled and
+"""Server-rendered read-only Admin dashboard, same Jinja2/
+Flask pattern as the frontend, minimally styled and
 honestly labeled "functional, not yet polished" per the module spec.
 
 Renders directly from the DataStore (not a JSON round trip through

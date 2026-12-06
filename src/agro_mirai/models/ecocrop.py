@@ -1,6 +1,6 @@
 """Crop suitability from the FAO EcoCrop ranges (temperature, soil pH,
 soil texture) for our 22 crops. Data file is built by
-tools/build_ecocrop_table.py, see decisions/0027.
+tools/build_ecocrop_table.py,
 
 Why not the old RandomForest on its own: it was trained on plant-available
 N/P/K numbers we never actually have for a field (SoilGrids gives total N

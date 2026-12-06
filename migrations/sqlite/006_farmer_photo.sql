@@ -1,4 +1,4 @@
--- Module 30 -- farmer profile photo. No file-storage service exists yet
+-- - farmer profile photo. No file-storage service exists yet
 -- (no S3/Supabase storage bucket wired up), so the photo is stored as a
 -- base64 data URI directly in this column -- simplest thing that works
 -- for a small profile picture, no new infra needed. Same ADD-COLUMN

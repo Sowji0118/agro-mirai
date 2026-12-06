@@ -1,4 +1,4 @@
-"""Domain dataclasses — one per entity in ``specs/core/schema.yaml``.
+"""Domain dataclasses — one per entity in ``the project specification``.
 
 Field names, types, and required/optional-ness are a 1:1 mirror of the
 schema. Nothing engine-specific (no ORM base class, no SQL types) lives
@@ -22,11 +22,11 @@ class Farmer:
     phone: str | None = None
     district: str | None = None
     state: str | None = None
-    # Module 19 — multi-tenant auth (additive, see decisions/0017).
+    # — multi-tenant auth (additive, ).
     email: str | None = None
     password_hash: str | None = None
     role: str = "farmer"
-    # Module 30 — profile photo, stored as a base64 data URI (no
+    # — profile photo, stored as a base64 data URI (no
     # file-storage service exists yet).
     photo_url: str | None = None
 
@@ -125,7 +125,7 @@ class DiseaseRiskAlert:
     window_start_at: datetime | None = None
     window_end_at: datetime | None = None
     recommended_action: str | None = None
-    source: str | None = None  # Module 21: "cnn" | "environmental" | "environmental_fallback"
+    source: str | None = None # "cnn" | "environmental" | "environmental_fallback"
     # The scanned photo itself, stored server-side so it survives a reinstall/
     # new device/re-login (2026-10-30) -- base64 data URI, same pattern as
     # Farmer.photo_url (no file-storage service exists yet). Resized before
@@ -176,7 +176,7 @@ class BugReport:
 
 @dataclass
 class AuditLogEntry:
-    """One row per admin write action (Module 50). before_json/after_json
+    """One row per admin write action. before_json/after_json
     are JSON-encoded snapshots of the target record, or None (before is
     None on create, after is None on delete)."""
 
@@ -192,7 +192,7 @@ class AuditLogEntry:
 
 @dataclass
 class Conversation:
-    """A farmer's voice/text question and answer (Module 57). Stored per-farmer
+    """A farmer's voice/text question and answer. Stored per-farmer
     and optional field_id so conversation history is never lost."""
 
     id: str
@@ -206,7 +206,7 @@ class Conversation:
 
 @dataclass
 class ChatSession:
-    """A floating-chatbot thread (Module 58): one row per conversation the
+    """A floating-chatbot thread: one row per conversation the
     farmer starts with the assistant, so sessions persist across app
     restarts and devices, same as Conversation does for voice Q&A."""
 
@@ -219,7 +219,7 @@ class ChatSession:
 
 @dataclass
 class PushToken:
-    """One Expo push token for one of a farmer's devices (Module 59). A
+    """One Expo push token for one of a farmer's devices. A
     farmer can have several (multiple devices, or a reinstall that got a
     new token) -- the token string itself is the dedup key, not farmer_id,
     so a stale token from an old install never silently overwrites a

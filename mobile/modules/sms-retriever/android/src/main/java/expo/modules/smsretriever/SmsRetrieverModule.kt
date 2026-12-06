@@ -23,20 +23,16 @@ import java.security.MessageDigest
 private const val SMS_CONSENT_REQUEST_CODE = 91011
 
 /**
- * Android SMS Retriever API (Module 56) -- the farmer's OTP screen never
+ * Android SMS Retriever API -- the farmer's OTP screen never
  * needs the keyboard or a copy-paste: the OS delivers the SMS body to this
  * module directly once it matches the app's signature hash (appended by
  * the backend to every OTP text; see agro_mirai.auth.otp_providers and
  * SMS_APP_HASH). No SMS/phone permission is needed -- that's the whole
  * point of this API over reading the inbox directly.
  *
- * Module 59: SMS Retriever alone proved unreliable in the field (farmer
- * reports persisted even after the message-format bugs were fixed) --
- * exactly the experience that pushed most Indian banking apps to pair it
- * with the SMS User Consent API instead/as well: a one-tap system dialog
+ * Also runs the SMS User Consent API in parallel: a one-tap system dialog
  * ("Allow AGRO MIRAI to read this SMS?") that needs no signature-hash
- * match at all, so it works even when Retriever silently doesn't. Both
- * run in parallel from the JS side (Onboarding.tsx); whichever resolves
+ * match at all. Both run in parallel from Onboarding.tsx; whichever resolves
  * first wins, and manual entry is still always available either way.
  */
 class SmsRetrieverModule : Module() {

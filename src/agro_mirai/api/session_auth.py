@@ -1,13 +1,13 @@
-"""Session-based auth for the /v2 multi-tenant surface (Module 19).
+"""Session-based auth for the /v2 multi-tenant surface.
 
 Distinct from ``auth.py``'s ``require_auth`` (the /v1 shared-``API_KEY``
 decorator, which maps every request to the single ``FARMER_ID`` per ADR
 0003). This module authenticates via Flask's signed session cookie —
 issued at login (``issue_session``), read back on every ``/v2`` request
 (``require_session_auth``), and scopes ``g.farmer_id`` to whoever is
-actually logged in, enforcing ADR 0003's ownership rule per-farmer for
+actually logged in, enforcing design spec ownership rule per-farmer for
 real instead of via the single-shared-identity shortcut. See
-decisions/0017-multi-tenant-v2.md.
+the project specification
 
 No separate session store: Flask's session cookie is itsdangerous-signed
 and already tamper-proof; a client cannot forge ``farmer_id``/``role``

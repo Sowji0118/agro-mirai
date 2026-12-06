@@ -1,7 +1,7 @@
 """HTTP client for Sarvam AI (https://docs.sarvam.ai): speech-to-text, chat,
 text-to-speech and translation for Indian languages, all over plain REST.
 
-Why (Module 40): the "Ask by voice" chain used Gemini for the answer, which
+Why: the "Ask by voice" chain used Gemini for the answer, which
 returned 503 "high demand" on the free tier, and local AI4Bharat models for
 speech, which took 30+ s per call and sounded robotic. Sarvam covers every
 step natively for en/kn/te/hi in 1-3 s per call with the keys already in

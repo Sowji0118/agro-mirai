@@ -1,7 +1,7 @@
 """Soil adapter — SoilGrids REST API (ISRIC, no API key required).
 
 Maps a SoilGrids point query to a single ``SoilSample`` record
-(``specs/core/schema.yaml``).
+(``the project specification``).
 
 Representative depth interval
 -----------------------------
@@ -13,7 +13,7 @@ and where pH and available nutrients most directly drive crop advice.
 Deeper intervals describe the subsoil and are out of scope for v1's
 single-sample model. The interval used is recorded on the returned
 record's provenance via ``source`` (``soilgrids``) and documented in
-``docs/architecture.md``.
+``the project specification``.
 
 Unit mapping (SoilGrids "mapped" integer → conventions §5 units)
 ----------------------------------------------------------------
@@ -40,10 +40,10 @@ lab report measures. Both are legitimately expressed in
 answer different agronomic questions and are **not directly comparable**
 across ``source: lab_report`` vs ``source: soilgrids`` records for the
 same field — expect SoilGrids' value to read roughly 10-100x higher.
-Module 06 (crop recommendation) and any nitrogen-threshold logic must
+(crop recommendation) and any nitrogen-threshold logic must
 branch on ``source`` rather than assuming a single scale. Flagged here
 rather than silently reinterpreted, because narrowing the schema's
-meaning is a contract change per CLAUDE.md rule #2, not a Module 03
+meaning is a contract change per the API contract, not a
 decision.
 """
 import time

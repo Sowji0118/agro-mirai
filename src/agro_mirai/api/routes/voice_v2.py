@@ -1,20 +1,20 @@
-"""``/v2`` voice endpoints — per-advisory TTS audio and STT (Module 23,
-Blocker B: the voice stack existed with no client-facing API at all).
+"""``/v2`` voice endpoints — per-advisory TTS audio and STT (,
+the voice stack existed with no client-facing API at all).
 
 Both routes call the standalone Oracle-hosted voice service
-(``services/voice``, Module 21) over HTTP via ``voice_client.py`` /
+(``services/voice``, ) over HTTP via ``voice_client.py`` /
 ``RemoteVoiceService`` — never AI4Bharat/torch directly, keeping the main
 API process free of that dependency weight per
-decisions/0019-deployment-architecture.md. Every failure to reach that
+the project specification Every failure to reach that
 service (``VOICE_SERVICE_URL`` unset, unreachable, timeout, malformed
 response) is surfaced as a specific 503 ``VOICE_UNAVAILABLE`` error —
 never a bare 500, never a silent empty body — so the mobile client design
 (pre-cached TTS audio with Android's on-device TTS as the offline fallback) can key off that response to fall back, the same
-client-distinguishable-degradation contract Module 21 established for the
+client-distinguishable-degradation contract established for the
 CNN image path (there the fallback happens server-side against the
 rule-based model; here there is no server-side substitute for spoken
 audio, so the fallback has to happen on the client — see
-decisions/0020-v2-value-endpoints-and-voice-api.md).
+the project specification).
 """
 import base64
 import hashlib
@@ -42,8 +42,8 @@ from agro_mirai.voice.interface import V1_LANGUAGES
 voice_v2_bp = Blueprint("voice_v2", __name__, url_prefix="/v2")
 
 #: services/voice's Piper backend produces WAV; that container transcodes
-#: to OGG/Vorbis before responding (Module 23 — see services/voice/app.py
-#: and decisions/0020's "TTS endpoint shape" section for why OGG over MP3:
+#: to OGG/Vorbis before responding (— see services/voice/app.py
+#: and the project specifications "TTS endpoint shape" section for why OGG over MP3:
 #: ffmpeg's libvorbis needs no extra codec install, unlike libmp3lame).
 ADVISORY_AUDIO_MIMETYPE = "audio/ogg"
 
@@ -121,7 +121,7 @@ def get_advisory_audio(advisory_id: str):
     store = current_app.extensions["data_store"]
     # DataStore.get_advisory is farmer-scoped — an advisory that exists
     # but belongs to a different farmer is None here, same 404-not-403
-    # ownership contract as every other /v2 route (ADR 0003).
+    # ownership contract as every other /v2 route.
     advisory = store.get_advisory(g.farmer_id, advisory_id)
     if advisory is None:
         raise ApiError(404, "NOT_FOUND", "Advisory not found")
@@ -170,13 +170,13 @@ def post_stt():
 @require_session_auth
 @voice_limiter.limit(lambda: current_app.config["ASK_RATE_LIMIT"])
 def post_voice_ask():
-    """Module 30, candidate (a): a farmer asks a question by voice, gets a
+    """, candidate (a): a farmer asks a question by voice, gets a
     spoken answer grounded in their own real field/advisory data. Composes
-    three already-verified-independently steps — existing STT (Module 12),
+    three already-verified-independently steps — existing STT,
     a new Gemini text call scoped to this farmer's own DataStore rows
     (``voice_client.answer_farmer_question``), existing TTS (Module
     12/25) — rather than a single "realtime" voice API, per
-    decisions/0024-realtime-voice-ai-research.md's recommendation. Any
+    the project specifications recommendation. Any
     single step's unavailability degrades to a specific 503, never a bare
     500, same contract as every other voice route."""
     store = current_app.extensions["data_store"]
@@ -223,7 +223,7 @@ def post_voice_ask():
 @require_session_auth
 @voice_limiter.limit(lambda: current_app.config["TTS_RATE_LIMIT"])
 def post_translate():
-    """Module 39: translate server-generated English text (advisory bodies,
+    """translate server-generated English text (advisory bodies,
     "why this?" explanations) into the farmer's language for on-screen display.
     Request: ``{"texts": ["..."], "target_lang": "te"}``. Response:
     ``{"texts": [...], "translated": true}``; if the voice service is
@@ -252,7 +252,7 @@ def post_translate():
 @voice_v2_bp.get("/conversations")
 @require_session_auth
 def get_conversations():
-    """Module 57: Retrieve farmer's question & answer history from DB."""
+    """Retrieve farmer's question & answer history from DB."""
     store = current_app.extensions["data_store"]
     field_id = request.args.get("field_id")
     convs = store.list_conversations(g.farmer_id, field_id=field_id, limit=50)
@@ -279,7 +279,7 @@ def get_conversations():
 @voice_v2_bp.post("/conversations")
 @require_session_auth
 def post_conversation():
-    """Module 57: Save a question & answer into DB so it persists across devices."""
+    """Save a question & answer into DB so it persists across devices."""
     store = current_app.extensions["data_store"]
     body = request.get_json(silent=True) or {}
     question = body.get("question", "").strip()

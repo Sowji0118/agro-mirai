@@ -1,11 +1,11 @@
 """``/v2/farmers/me`` and ``/v2/fields`` — session-scoped equivalents of
-``routes/farms.py`` (Module 19).
+``routes/farms.py``.
 
 Same semantics as the /v1 endpoints, but authenticated via
 ``session_auth.require_session_auth`` (a real per-farmer login session)
 instead of the single shared ``API_KEY``/``FARMER_ID`` — this is where
-ADR 0003's ownership rule gets enforced per-farmer for real. Deliberately
-NOT registered under the /v1 prefix per decisions/0017-multi-tenant-v2.md.
+design spec ownership rule gets enforced per-farmer for real. Deliberately
+NOT registered under the /v1 prefix
 """
 import uuid
 from datetime import date, datetime, timezone
@@ -26,7 +26,7 @@ farms_v2_bp = Blueprint("farms_v2", __name__, url_prefix="/v2")
 _REQUIRED_FIELD_KEYS = ("name", "latitude", "longitude", "area_ha")
 
 
-#: Module 25: was a locally-duplicated {"en", "kn"} that had silently
+#: was a locally-duplicated {"en", "kn"} that had silently
 #: drifted stale from V1_LANGUAGES — now the single source of truth
 #: instead of a second hardcoded copy.
 _ALLOWED_LANGUAGE_CODES = V1_LANGUAGES
@@ -54,7 +54,7 @@ def update_me():
     ``district``/``state`` are also mutable here (silently, from on-device
     location — see mobile App.tsx's auto-detect effect) alongside the
     manually-entered ``name``/``preferred_language`` (email and password
-    changes are out of scope for v1 — noted in ADR 0017's known
+    changes are out of scope for v1 — noted in design spec known
     limitations). At least one key must be present.
     """
     body = request.get_json(silent=True)
@@ -154,7 +154,7 @@ def create_field():
     )
     saved = store.save_field(g.farmer_id, field)
 
-    # Module 34 follow-up 2: pull real weather/soil (sync, ~5s combined
+    # pull real weather/soil (sync, ~5s combined
     # measured) and real NDVI (background thread, GEE latency measured
     # close to its own 20s timeout) for the field just created. Any
     # individual adapter failure is caught inside acquire_field_data and
@@ -202,13 +202,13 @@ def delete_field(field_id: str):
 @farms_v2_bp.patch("/fields/<field_id>")
 @require_session_auth
 def update_field(field_id: str):
-    """Module 23 (A5): the mobile app needs to edit a field it already
+    """(A5): the mobile app needs to edit a field it already
     created (change ``current_crop`` at re-sowing, correct ``sown_on``,
     etc.) — decided to add this now rather than let it surface as a third
     mid-UI-build blocker the way A/B were found. Partial update
     (``PATCH``, not ``PUT``): only the keys present in the body are
     changed. ``/v1`` deliberately does NOT get this route — it stays
-    frozen per ADR 0017, and no ``/v1`` caller has ever needed field
+    frozen per design spec, and no ``/v1`` caller has ever needed field
     mutation.
     """
     store = current_app.extensions["data_store"]
@@ -243,14 +243,14 @@ def update_field(field_id: str):
 @farms_v2_bp.post("/fields/<field_id>/refresh-data")
 @require_session_auth
 def refresh_field_data(field_id: str):
-    """Module 34 follow-up 2: manual re-pull of real weather/soil/NDVI for
+    """manual re-pull of real weather/soil/NDVI for
     a field that already exists (data ages, or a field created before this
     module shipped has none at all). Same auth scoping and degrade-not-fail
     rules as field creation's own acquisition call.
 
     Deliberately NOT a scheduler — there is no cron/Celery/task-queue
     infrastructure anywhere in this project (checked `tools/`,
-    `docs/deploy/`, `render.yaml`, `docker-compose.yml`: none found), and
+    `the project specification`, `render.yaml`, `docker-compose.yml`: none found), and
     building one is out of scope for this pass. This manual-trigger
     endpoint is the intentional MVP; automatic periodic refresh is a real,
     open follow-on, not something this module pretends to solve.
@@ -278,7 +278,7 @@ def refresh_field_data(field_id: str):
 @farms_v2_bp.get("/fields/<field_id>/data-summary")
 @require_session_auth
 def field_data_summary(field_id: str):
-    """Module 39: read-only view of the real weather / soil / NDVI rows the
+    """read-only view of the real weather / soil / NDVI rows the
     acquisition adapters already persist for a field (see
     ``field_data_acquisition``). Before this route, the mobile app had no
     way to *show* any of that data -- it was written to the store and only
@@ -362,7 +362,7 @@ def field_data_summary(field_id: str):
 @farms_v2_bp.get("/soil-type-suggestion")
 @require_session_auth
 def soil_type_suggestion():
-    """Module 61: raised directly by a teammate -- a farmer picking a
+    """raised directly by a teammate -- a farmer picking a
     soil type the real location data doesn't support got no feedback at
     all. Called during field setup (FieldForm.tsx, once lat/lon is known,
     at the soil-type step), BEFORE the field exists, so this takes

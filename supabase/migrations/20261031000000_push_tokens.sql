@@ -1,4 +1,4 @@
--- Module 59: Android push notifications (Expo push tokens per device).
+-- Android push notifications (Expo push tokens per device).
 CREATE TABLE IF NOT EXISTS "push_tokens" (
   "id" uuid PRIMARY KEY,
   "farmer_id" uuid NOT NULL REFERENCES "farmers"("id") ON DELETE CASCADE,

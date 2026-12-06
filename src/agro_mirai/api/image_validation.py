@@ -1,6 +1,6 @@
-"""Upload validation for the disease-risk image endpoint (Module 21).
+"""Upload validation for the disease-risk image endpoint.
 
-Mirrors the care Module 16's validation audit (``api/validation.py``)
+Mirrors the care validation audit (``api/validation.py``)
 already established for `/fields`/`/feedback`: real checks, not just
 trusting the client's `Content-Type` header or filename extension.
 """
