@@ -39,6 +39,16 @@ def _require_string(value, field: str) -> str:
     return value
 
 
+def _require_crop_name(value, field: str = "current_crop") -> str:
+    _require_string(value, field)
+    trimmed = value.strip()
+    if not trimmed:
+        raise ApiError(400, "BAD_REQUEST", f"{field} must not be empty")
+    if len(trimmed) > 64:
+        raise ApiError(400, "BAD_REQUEST", f"{field} must be <= 64 characters")
+    return trimmed
+
+
 def _require_enum(value, field: str, allowed: set[str]) -> str:
     _require_string(value, field)
     if value not in allowed:
@@ -57,7 +67,7 @@ def validate_field_create(body: dict) -> None:
     if "soil_type" in body and body["soil_type"] is not None:
         _require_enum(body["soil_type"], "soil_type", SOIL_TYPES)
     if "current_crop" in body and body["current_crop"] is not None:
-        _require_enum(body["current_crop"], "current_crop", CROP_TYPES)
+        _require_crop_name(body["current_crop"], "current_crop")
     if body.get("sown_on"):
         _require_string(body["sown_on"], "sown_on")
         try:
@@ -98,7 +108,7 @@ def validate_field_update(body: dict) -> None:
     if "soil_type" in body and body["soil_type"] is not None:
         _require_enum(body["soil_type"], "soil_type", SOIL_TYPES)
     if "current_crop" in body and body["current_crop"] is not None:
-        _require_enum(body["current_crop"], "current_crop", CROP_TYPES)
+        _require_crop_name(body["current_crop"], "current_crop")
     if "sown_on" in body and body["sown_on"] is not None:
         _require_string(body["sown_on"], "sown_on")
         try:

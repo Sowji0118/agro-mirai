@@ -34,6 +34,7 @@ const PLANTED: { k: string; days: number; key: string }[] = [
   { k: 'old', days: 90, key: 'plantedOlder' },
 ];
 const POPULAR_CROPS = ['rice', 'maize', 'cotton', 'chickpea', 'pigeonpeas', 'banana', 'mango', 'coconut', 'grapes'];
+const OTHER_CROP = '__other__';
 const SOIL_TINT: Record<string, string> = {
   alluvial: '#EFE3CC', black: '#D9D9D6', red: '#F3D9CF', laterite: '#F5DFC8', mountain: '#E5E0D2',
   desert: '#F7ECC9', saline: '#EDEDE8', peaty: '#DCD3C8', unknown: '#EEF4E8',
@@ -71,7 +72,9 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
   const [lat, setLat] = useState(initial ? String(initial.latitude) : '');
   const [lon, setLon] = useState(initial ? String(initial.longitude) : '');
   const [soil, setSoil] = useState<string | null>(initial?.soil_type ?? null);
-  const [crop, setCrop] = useState<string | null>(initial?.current_crop ?? null);
+  const initialIsCustomCrop = Boolean(initial?.current_crop && !CROP_TYPES.includes(initial.current_crop));
+  const [crop, setCrop] = useState<string | null>(initialIsCustomCrop ? OTHER_CROP : (initial?.current_crop ?? null));
+  const [customCrop, setCustomCrop] = useState(initialIsCustomCrop ? (initial?.current_crop ?? '') : '');
   // nothing planted yet -> no "when did you plant it?" step to ask
   const STEPS = crop === null ? ALL_STEPS.filter((s) => s !== 'planted') : ALL_STEPS;
   const [sown, setSown] = useState(initial?.sown_on ?? daysAgo(21));
@@ -149,6 +152,8 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
 
   const hasLocation = !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lon));
 
+  const resolvedCrop = crop === OTHER_CROP ? customCrop.trim() : crop;
+
   /** '' when this part is fine, else the message to show. */
   const validate = (which: (typeof STEPS)[number] | 'all'): string => {
     const areaN = Math.round(parseFloat(area) * HA_PER[unit] * 10000) / 10000;
@@ -161,7 +166,10 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
       if (!name.trim()) return t('fieldNameRequired');
       if (!(areaN > 0)) return t('areaRequired');
     }
-    if ((which === 'planted' || which === 'all') && crop) {
+    if ((which === 'crop' || which === 'all') && crop === OTHER_CROP) {
+      if (!customCrop.trim()) return t('otherCropRequired');
+    }
+    if ((which === 'planted' || which === 'all') && resolvedCrop) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(sown) || isNaN(Date.parse(sown))) return t('dateInvalid');
     }
     return '';
@@ -180,7 +188,13 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
       name: name.trim(), latitude: parseFloat(lat), longitude: parseFloat(lon), area_ha: areaN,
     };
     if (soil) payload.soil_type = soil;
-    if (crop) { payload.current_crop = crop; payload.sown_on = sown; }
+    if (resolvedCrop) {
+      payload.current_crop = resolvedCrop;
+      payload.sown_on = sown;
+    } else if (initial) {
+      payload.current_crop = null;
+      payload.sown_on = null;
+    }
 
     setBusy(true);
     try {
@@ -322,19 +336,38 @@ export function FieldForm({ initial, onDone, onCancel }: { initial?: Field; onDo
     let keys = q
       ? CROP_TYPES.filter((c) => c.includes(q) || cropLabel(lang, c).toLowerCase().includes(q))
       : allCrops ? [...CROP_TYPES] : [...POPULAR_CROPS];
-    if (!q && !allCrops && crop && !keys.includes(crop)) keys = [crop, ...keys];
+    if (!q && !allCrops && crop && crop !== OTHER_CROP && !keys.includes(crop)) keys = [crop, ...keys];
     return keys.map((c) => ({ key: c, label: cropLabel(lang, c), icon: 'sprout' as IconName }));
   })();
+  const selectOtherCrop = () => {
+    if (!customCrop.trim() && cropQ.trim()) setCustomCrop(cropQ.trim());
+    setCrop(OTHER_CROP);
+    setErr('');
+  };
   const cropQn = (
     <Q mode={mode} n={3} title={t('qCrop')} hint={t('qCropHint')}>
       <Input value={cropQ} onChangeText={setCropQ} placeholder={t('searchCrop')} style={[bigInput, { marginBottom: S.md }]} />
-      <PickGrid prefix="crop" items={cropItems} selected={crop} onSelect={setCrop} columns={3} />
+      <PickGrid prefix="crop" items={cropItems} selected={crop} onSelect={(c) => { setCrop(c); setErr(''); }} columns={3} />
       {!cropQ.trim() ? (
         <TouchableOpacity onPress={() => setAllCrops(!allCrops)} style={fs.showMoreBtn}>
           <Text style={fs.showMoreText}>{allCrops ? t('showFewerCrops') : t('showAllCrops')}</Text>
         </TouchableOpacity>
       ) : null}
-      <View style={fs.noPillRow}>{pill(t('nothingPlanted'), crop === null, () => setCrop(null), 'none')}</View>
+      <View style={fs.noPillRow}>
+        {pill(t('otherCrop'), crop === OTHER_CROP, selectOtherCrop, 'other')}
+        {pill(t('nothingPlanted'), crop === null, () => { setCrop(null); setErr(''); }, 'none')}
+      </View>
+      {crop === OTHER_CROP ? (
+        <View style={{ marginTop: S.sm }}>
+          <Input
+            value={customCrop}
+            onChangeText={(txt) => { setCustomCrop(txt); if (err) setErr(''); }}
+            placeholder={t('otherCropPlaceholder')}
+            style={bigInput}
+            autoCapitalize="words"
+          />
+        </View>
+      ) : null}
     </Q>
   );
 
@@ -533,7 +566,7 @@ const fs = StyleSheet.create({
   // cropQn
   showMoreBtn: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   showMoreText: { color: C.accent, fontWeight: '800', fontSize: 16 },
-  noPillRow: { flexDirection: 'row', marginTop: S.xs },
+  noPillRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: S.xs },
   // plantedQ
   plantedRow: { flexDirection: 'row', flexWrap: 'wrap' },
   orExactDateText: { fontSize: 15, color: C.muted, marginTop: S.xs, marginBottom: S.sm },

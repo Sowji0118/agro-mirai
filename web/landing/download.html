@@ -295,7 +295,7 @@
     <p id="status-sub">If your download does not begin in 3 seconds, tap the direct button below.</p>
 
     <div>
-      <a id="direct-dl-btn" href="https://github.com/Sowji0118/agro-mirai/releases/latest" target="_blank" rel="noopener" class="btn-primary">
+      <a id="direct-dl-btn" href="https://github.com/Sowji0118/agro-mirai/releases/latest/download/agromirai-release.apk" download="agromirai-release.apk" class="btn-primary">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Download Latest AGRO MIRAI APK
       </a>
@@ -344,8 +344,17 @@
   document.addEventListener('DOMContentLoaded', function() {
     var heading = document.getElementById('status-heading');
     var sub = document.getElementById('status-sub');
-    if (heading) heading.textContent = 'Ready to Download';
-    if (sub) sub.textContent = 'Tap the button below to download the latest signed Android APK from GitHub Releases.';
+    if (heading) heading.textContent = 'Starting your download...';
+    if (sub) sub.textContent = 'Your APK download will begin automatically. If it does not start, tap the button below.';
+    var params = new URLSearchParams(window.location.search);
+    var btn = document.getElementById('direct-dl-btn');
+    if (params.get('guide') === '1') {
+      if (heading) heading.textContent = 'Ready to Download';
+      if (sub) sub.textContent = 'Tap the button below to download the signed Android APK directly.';
+    } else if (btn) {
+      setTimeout(function() { window.location.assign(btn.href); }, 350);
+    }
+    // direct download handled above
   });
 
   function copyChecksum() {

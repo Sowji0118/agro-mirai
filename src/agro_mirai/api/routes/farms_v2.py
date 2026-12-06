@@ -149,7 +149,7 @@ def create_field():
         area_ha=body["area_ha"],
         elevation_m=body.get("elevation_m"),
         soil_type=body.get("soil_type"),
-        current_crop=body.get("current_crop"),
+        current_crop=body["current_crop"].strip() if isinstance(body.get("current_crop"), str) else body.get("current_crop"),
         sown_on=date.fromisoformat(sown_on) if sown_on else None,
     )
     saved = store.save_field(g.farmer_id, field)
@@ -233,7 +233,7 @@ def update_field(field_id: str):
         area_ha=body.get("area_ha", field.area_ha),
         elevation_m=body.get("elevation_m", field.elevation_m),
         soil_type=body.get("soil_type", field.soil_type),
-        current_crop=body.get("current_crop", field.current_crop),
+        current_crop=body["current_crop"].strip() if isinstance(body.get("current_crop"), str) else body.get("current_crop", field.current_crop),
         sown_on=date.fromisoformat(sown_on) if sown_on else None,
     )
     saved = store.save_field(g.farmer_id, updated)
