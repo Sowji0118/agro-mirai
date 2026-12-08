@@ -32,7 +32,9 @@ from agro_mirai.api.image_validation import validate_image_upload
 from agro_mirai.api.leaf_gate import looks_like_plant_photo
 from agro_mirai.api.plant_disease_client import identify_disease as kindwise_identify_disease
 from agro_mirai.models.regional_suitability import check_regional_fit
-from agro_mirai.api.vision_client import vision_analyze_leaf, vision_is_plant_precheck
+from agro_mirai.api.cnn_client import call_cnn_service
+from agro_mirai.api.vision_client import vision_inspect_leaf
+from agro_mirai.models.image_or_environmental_disease import _alert_from_cnn_json
 from agro_mirai.api.serializers import drop_unset_source, to_json
 from agro_mirai.api.validation import validate_feedback_create
 from agro_mirai.api.voice_client import translate_text
@@ -302,40 +304,14 @@ def compute_disease_risk_image(
             "NOT_A_LEAF",
             "This photo does not look like a plant leaf. Take a close, well-lit photo of one leaf.",
         )
-    # Field finding (2026-10-26, revised 2026-10-30): the pixel gate above is
-    # a coarse colour/texture heuristic that a real-world non-leaf photo with
-    # enough green/texture can slip past -- confirmed live with a screenshot
-    # of green stock-photo thumbnails (large gradient-green panels plus sharp
-    # text edges satisfied both the colour and "textured" checks). A second,
-    # AI-backed opinion from Gemini catches what the heuristic can't.
-    #
-    # `None` (unreachable/unconfigured/malformed reply) used to pass through
-    # rather than block an upload the pixel gate already accepted -- but a
-    # real farmer's genuinely unreachable vision provider and a junk image
-    # slipping the pixel gate look identical here, and letting it through
-    # just means paying for a doomed analyze call that times out anyway.
-    # Reject instead: user-directed decision (2026-10-30).
-    plant_precheck = vision_is_plant_precheck(image_bytes)
-    if plant_precheck is False:
+    result = vision_inspect_leaf(image_bytes)
+    if result is not None and not result.get("is_plant", True):
         raise ApiError(
             422,
             "NOT_A_LEAF",
             "This photo does not look like a plant leaf. Take a close, well-lit photo of one leaf.",
         )
-    if plant_precheck is None:
-        raise ApiError(
-            503,
-            "ANALYSIS_UNAVAILABLE",
-            "Could not verify this photo right now. Please try again.",
-        )
 
-    # Simplified pipeline (2026-10-26, user-directed; moved off Gemini onto
-    # OpenRouter/Groq 2026-10-30 after Gemini proved unreliable live -- see
-    # vision_client.py): gate already passed above -- skip the
-    # plant-disease-API/CNN/rule-based cascade entirely for this flow, one
-    # vision call does the diagnosis. No weather data needed since there's
-    # no environmental fallback path to feed.
-    result = vision_analyze_leaf(image_bytes)
     if result is not None:
         confidence = result["confidence"]
         if not result["has_disease"]:
@@ -360,34 +336,37 @@ def compute_disease_risk_image(
             source="vision_simple",
         )
     else:
-        # Field finding (2026-10-29): every configured vision key failed
-        # (overloaded/timed out/rate-limited) -- rather than give up with a
-        # bare 503 while Kindwise's crop.health credits sit unused, try it
-        # as a genuine second real identification source. This is not the
-        # old rule-based/fabricated-diagnosis cascade (explicitly rejected
-        # earlier) -- it's a real API call with a real answer, or nothing.
-        # If Kindwise also has nothing (unconfigured, exhausted credits,
-        # network error, genuinely not a plant), fall through to the same
-        # honest 503 as before.
         kindwise = kindwise_identify_disease(image_bytes, field_id)
-        if kindwise is None or kindwise == "__not_a_plant__":
+        if kindwise == "__not_a_plant__":
             raise ApiError(
-                503,
-                "ANALYSIS_UNAVAILABLE",
-                "Could not analyze this photo right now. Please try again.",
+                422,
+                "NOT_A_LEAF",
+                "This photo does not look like a plant leaf. Take a close, well-lit photo of one leaf.",
             )
-        confidence = kindwise["confidence"]
-        risk_level = "high" if confidence >= 0.6 else "moderate" if confidence >= 0.35 else "low"
-        alert = DiseaseRiskAlert(
-            id=str(uuid.uuid4()),
-            field_id=field_id,
-            created_at=datetime.now(timezone.utc),
-            disease=kindwise["disease"],
-            risk_level=risk_level,
-            confidence=confidence,
-            recommended_action=None,
-            source="kindwise_fallback",
-        )
+        if kindwise is not None:
+            confidence = kindwise["confidence"]
+            risk_level = "high" if confidence >= 0.6 else "moderate" if confidence >= 0.35 else "low"
+            alert = DiseaseRiskAlert(
+                id=str(uuid.uuid4()),
+                field_id=field_id,
+                created_at=datetime.now(timezone.utc),
+                disease=kindwise["disease"],
+                risk_level=risk_level,
+                confidence=confidence,
+                recommended_action=None,
+                source="kindwise_fallback",
+            )
+        else:
+            cnn_json = call_cnn_service(image_bytes, field_id, crop_type=field.current_crop)
+            if cnn_json is None:
+                raise ApiError(
+                    503,
+                    "ANALYSIS_UNAVAILABLE",
+                    "Could not analyze this photo right now. Please try again.",
+                )
+            alert = _alert_from_cnn_json(cnn_json)
+            if alert.created_at and alert.created_at.tzinfo is None:
+                alert = dataclasses.replace(alert, created_at=alert.created_at.replace(tzinfo=timezone.utc))
 
     alert.photo_url = _photo_url_for_storage(image_bytes)
     saved = store.save_disease_risk_alert(farmer_id, alert)
