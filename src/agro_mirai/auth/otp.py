@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 logger = logging.getLogger("agro_mirai.auth.otp")
 
 OTP_LENGTH = 6
-OTP_TTL = timedelta(minutes=10)
+OTP_TTL = timedelta(minutes=1)
 MAX_VERIFY_ATTEMPTS = 5
 
 

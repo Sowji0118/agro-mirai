@@ -542,7 +542,7 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
       setIsNew(r.is_new_farmer);
       setStep('otp');
       setOtp('');
-      setCooldown(20);
+      setCooldown(60);
       setOtpRequestSeq((n) => n + 1);
     } catch (e) {
       const ae = e as ApiError;
@@ -743,7 +743,7 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
             <Text style={label}>{t('nameLabel')}</Text>
             <Input value={name} onChangeText={setName} autoCapitalize="words" autoFocus style={bigInput} />
             <BigBtn label={t('continue')} onPress={submitName} busy={busy} />
-            <BigBtn label={t('changeNumber')} kind="secondary" onPress={() => { setStep('phone'); setErr(''); }} />
+            <BigBtn label={t('changeNumber')} kind="secondary" onPress={() => { setStep('phone'); setCooldown(0); setErr(''); }} />
           </>
         ) : busy ? (
           // Show a verifying spinner while the OTP verification request completes.
@@ -770,7 +770,7 @@ export function AuthScreen({ lang, onLoggedIn, notice, onChangeLanguage, onCance
                 {cooldown > 0 ? t('resendIn').replace('{s}', String(cooldown)) : t('resendCode')}
               </Text>
             </TouchableOpacity>
-            <BigBtn label={t('changeNumber')} kind="secondary" onPress={() => { setStep('phone'); setErr(''); }} />
+            <BigBtn label={t('changeNumber')} kind="secondary" onPress={() => { setStep('phone'); setCooldown(0); setErr(''); }} />
           </>
         )}
         <Text style={{ textAlign: 'center', color: C.muted, fontSize: 14, lineHeight: 21, marginTop: S.xl }}>
